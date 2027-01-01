@@ -1,0 +1,60 @@
+.field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+}
+
+.field label {
+  color: var(--leaf);
+  font-size: 13px;
+}
+
+.control {
+  display: flex;
+  min-width: 128px;
+  height: 44px;
+  background: var(--forest-900);
+  clip-path: var(--notched);
+}
+
+.control button {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--leaf);
+  touch-action: manipulation;
+}
+
+.control button:disabled {
+  color: var(--forest-600);
+  cursor: default;
+}
+
+.control input {
+  width: 0;
+  flex: 1 1 48px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  /* 16px stops iOS zooming in when the field is focused. */
+  font-size: 18px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+@media (hover: hover) {
+  .control button:hover:not(:disabled) {
+    color: var(--moon);
+  }
+}
+
+@media (max-width: 760px) {
+  .control {
+    min-width: 0;
+  }
+}

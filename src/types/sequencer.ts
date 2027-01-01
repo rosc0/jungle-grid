@@ -1,49 +1,31 @@
-import * as Tone from 'tone';
+/** What a single cell in the grid plays. */
+export type StepKind = 'off' | 'hit' | 'ghost' | 'roll';
 
-export interface Step {
-  active: boolean;
-  velocity: number;
-}
+/** The kinds you can paint with (everything except "off"). */
+export type Brush = Exclude<StepKind, 'off'>;
 
 export interface Track {
+  id: string;
   name: string;
-  steps: Step[];
-  sound: Tone.Player;
+  /** Key into SAMPLES in constants/samples.ts */
+  sampleId: string;
+  /** Always MAX_STEPS long. Shortening a pattern hides steps, it never deletes them. */
+  steps: StepKind[];
+  /** Semitones */
   pitch: number;
-  velocity: number;
+  /** Decibels */
+  level: number;
   muted: boolean;
   soloed: boolean;
-  color: string; // HEX color
+  /** Hex colour */
+  color: string;
 }
 
-export interface EditingTrackName {
-  trackIndex: number;
-  name: string;
-}
-
-export interface LastDraggedStep {
-  trackIndex: number;
-  stepIndex: number;
-}
-
-export interface SequencerState {
-  tracks: Track[];
+export interface Pattern {
   bpm: number;
-  isPlaying: boolean;
-  currentStep: number;
-  steps: number;
-  metronomeEnabled: boolean;
-  soloedTracks: number[];
-}
-
-export interface AudioState {
-  isInitialized: boolean;
-  error: string | null;
-  loadingProgress: string;
-  needsInteraction: boolean;
-}
-
-export interface DragState {
-  isDragging: boolean;
-  lastDraggedStep: LastDraggedStep | null;
+  /** 0-100, where 100 is a full triplet feel */
+  swing: number;
+  /** How many steps play before looping */
+  length: number;
+  tracks: Track[];
 }

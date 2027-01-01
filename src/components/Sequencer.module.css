@@ -1,0 +1,44 @@
+.main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 0 24px 48px;
+}
+
+/* The alert region is always present so screen readers notice changes, but takes no space. */
+.main > [role='alert']:empty {
+  display: none;
+}
+
+.tracks {
+  display: grid;
+  gap: 8px;
+}
+
+.add {
+  justify-self: start;
+}
+
+.error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 0;
+  padding: 8px 8px 8px 16px;
+  background: var(--forest-900);
+  border-left: 6px solid var(--hibiscus);
+}
+
+@media (max-width: 760px) {
+  .main {
+    gap: 14px;
+    padding: 12px 12px calc(84px + env(safe-area-inset-bottom));
+  }
+
+  .tracks {
+    gap: 12px;
+  }
+}

@@ -1,1 +1,59 @@
-@import "tailwindcss";
+/* Jungle Grid design tokens and base styles. Components own the rest in CSS modules. */
+:root {
+  --forest-900: #0c3029;
+  --forest-800: #124138;
+  --forest-700: #1b5447;
+  --forest-600: #276757;
+  --forest-500: #3a8069;
+  --leaf: #a9cdb4;
+  --moon: #f6f3d7;
+  --mango: #ffb02e;
+  --hibiscus: #ff5c6c;
+  --ink: #0a2620;
+
+  /* Everything is built from square "pixels" this size. */
+  --px: 3px;
+
+  /* A square with one pixel bitten out of each corner. */
+  --notched: polygon(
+    var(--px) 0, calc(100% - var(--px)) 0, calc(100% - var(--px)) var(--px), 100% var(--px),
+    100% calc(100% - var(--px)), calc(100% - var(--px)) calc(100% - var(--px)),
+    calc(100% - var(--px)) 100%, var(--px) 100%, var(--px) calc(100% - var(--px)),
+    0 calc(100% - var(--px)), 0 var(--px), var(--px) var(--px)
+  );
+
+  color-scheme: dark;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--forest-800);
+  color: var(--moon);
+  font-family: var(--font-body), system-ui, sans-serif;
+  font-size: 15px;
+  line-height: 1.4;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+/* Inset, because notched corners would clip an outline drawn outside. */
+:focus-visible {
+  outline: 3px solid var(--moon);
+  outline-offset: -3px;
+}

@@ -1,0 +1,66 @@
+.dock {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  gap: 24px;
+  margin: 0 -24px;
+  padding: 12px 24px;
+  background: var(--forest-800);
+}
+
+.play {
+  min-width: 112px;
+}
+
+.brushes,
+.history {
+  display: flex;
+  gap: var(--px);
+}
+
+.history {
+  margin-left: auto;
+}
+
+/* Small versions of what each brush paints. Keep in step with StepRow.module.css. */
+.swatch {
+  width: 14px;
+  height: 14px;
+  background: currentColor;
+}
+
+.swatch[data-kind='ghost'] {
+  width: 6px;
+  height: 6px;
+  margin: 4px;
+}
+
+.swatch[data-kind='roll'] {
+  background: linear-gradient(90deg, currentColor 5px, transparent 5px 9px, currentColor 9px);
+}
+
+@media (max-width: 760px) {
+  .dock {
+    position: fixed;
+    inset: auto 0 0;
+    gap: 6px;
+    margin: 0;
+    padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
+    background: var(--forest-900);
+  }
+
+  .dock button {
+    min-width: 0;
+    padding-inline: 10px;
+  }
+
+  .dock .play {
+    flex: 1;
+  }
+
+  /* No room for the brush pictures, so the words do the work. */
+  .swatch {
+    display: none;
+  }
+}

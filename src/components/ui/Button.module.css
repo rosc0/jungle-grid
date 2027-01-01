@@ -1,0 +1,48 @@
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 44px;
+  height: 44px;
+  padding: 0 14px var(--px);
+  border: 0;
+  background: var(--forest-600);
+  box-shadow: inset 0 calc(var(--px) * -1) var(--forest-900);
+  clip-path: var(--notched);
+  font-weight: 600;
+  white-space: nowrap;
+  user-select: none;
+  touch-action: manipulation;
+}
+
+.button[data-tone='mango'],
+.button[data-tone='plain'][aria-pressed='true'] {
+  background: var(--mango);
+  box-shadow: inset 0 calc(var(--px) * -1) #c26a12;
+  color: var(--ink);
+}
+
+.button[data-tone='hibiscus'][aria-pressed='true'] {
+  background: var(--hibiscus);
+  box-shadow: inset 0 calc(var(--px) * -1) #b32b43;
+  color: var(--ink);
+}
+
+/* Pressing pushes the key down onto its shadow. */
+.button:active:not(:disabled) {
+  padding: var(--px) 14px 0;
+  box-shadow: inset 0 var(--px) rgb(10 38 32 / 0.35);
+}
+
+.button:disabled {
+  color: var(--forest-500);
+  background: var(--forest-700);
+  cursor: default;
+}
+
+@media (hover: hover) {
+  .button:hover:not(:disabled) {
+    filter: brightness(1.12);
+  }
+}

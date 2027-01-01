@@ -1,0 +1,42 @@
+.scene {
+  position: relative;
+  height: 208px;
+  overflow: hidden;
+  background: #2f8077;
+}
+
+.canvas {
+  --scene-pixel: 4;
+
+  display: block;
+  image-rendering: pixelated;
+}
+
+.wordmark {
+  position: absolute;
+  top: 28px;
+  left: max(24px, calc((100% - 1440px) / 2 + 24px));
+  width: clamp(300px, 36vw, 464px);
+  margin: 0;
+}
+
+.wordmark svg {
+  display: block;
+  width: 100%;
+}
+
+@media (max-width: 760px) {
+  .scene {
+    height: 150px;
+  }
+
+  .canvas {
+    --scene-pixel: 3;
+  }
+
+  .wordmark {
+    top: 16px;
+    left: 12px;
+    width: 240px;
+  }
+}
