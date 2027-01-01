@@ -1,0 +1,14 @@
+.message {
+  max-width: 480px;
+  margin: 15vh auto 0;
+  padding: 24px;
+}
+
+.message details {
+  margin-top: 24px;
+  color: var(--leaf);
+}
+
+.message pre {
+  white-space: pre-wrap;
+}

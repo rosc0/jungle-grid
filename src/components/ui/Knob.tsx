@@ -1,72 +1,89 @@
 'use client';
 
-import { useRef, useCallback } from 'react';
-import { KnobProps } from '../../types/ui';
+import { useRef } from 'react';
+import type { KeyboardEvent, PointerEvent } from 'react';
+import { clamp } from '../../lib/pattern';
+import styles from './Knob.module.css';
 
-const Knob = ({ value, min, max, onChange, label }: KnobProps) => {
-  const knobRef = useRef<HTMLDivElement>(null);
-  const startY = useRef(0);
-  const startValue = useRef(0);
-  const dragStateRef = useRef(false);
+/** Dragging this far covers the knob's whole range. */
+const DRAG_RANGE_PX = 160;
+const SWEEP_DEGREES = 270;
+const KEY_STEPS: Record<string, number> = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 6, PageDown: -6 };
 
-  const handleMouseDown = useCallback((e: React.MouseEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    
-    dragStateRef.current = true;
-    startY.current = e.clientY;
-    startValue.current = value;
+interface KnobProps {
+  label: string;
+  /** Name for screen readers, e.g. "Kick pitch" */
+  accessibleLabel: string;
+  value: number;
+  min: number;
+  max: number;
+  unit: string;
+  /** Edits from the same drag share a gesture, so they undo together */
+  onChange: (value: number, gesture?: string) => void;
+}
 
-    const handleMouseMove = (e: MouseEvent) => {
-      if (!dragStateRef.current) return;
-      
-      e.preventDefault();
-      const deltaY = startY.current - e.clientY;
-      const valueDiff = (deltaY / 100) * (max - min);
-      const newValue = Math.min(max, Math.max(min, startValue.current + valueDiff));
-      onChange(Math.round(newValue * 10) / 10);
+/** Drag up or down to turn, double-click to reset to zero, or use the arrow keys. */
+const Knob = ({ label, accessibleLabel, value, min, max, unit, onChange }: KnobProps) => {
+  const drag = useRef<{ startY: number; startValue: number; gesture: string } | null>(null);
+
+  const set = (next: number, gesture?: string) => {
+    const rounded = clamp(Math.round(next), min, max);
+    if (rounded !== value) onChange(rounded, gesture);
+  };
+
+  const handlePointerDown = (event: PointerEvent<HTMLDivElement>) => {
+    if (event.button !== 0) return;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    drag.current = {
+      startY: event.clientY,
+      startValue: value,
+      gesture: `knob-${accessibleLabel}-${event.timeStamp}`,
     };
+  };
 
-    const stopDragging = () => {
-      if (dragStateRef.current) {
-        dragStateRef.current = false;
-        document.removeEventListener('mousemove', handleMouseMove);
-        document.removeEventListener('mouseup', stopDragging);
-        document.removeEventListener('mouseleave', stopDragging);
-        window.removeEventListener('blur', stopDragging);
-        document.removeEventListener('visibilitychange', stopDragging);
-      }
-    };
+  const handlePointerMove = (event: PointerEvent<HTMLDivElement>) => {
+    if (!drag.current) return;
+    const { startY, startValue, gesture } = drag.current;
+    set(startValue + ((startY - event.clientY) / DRAG_RANGE_PX) * (max - min), gesture);
+  };
 
-    // Add event listeners immediately
-    document.addEventListener('mousemove', handleMouseMove, { passive: false });
-    document.addEventListener('mouseup', stopDragging);
-    document.addEventListener('mouseleave', stopDragging);
-    window.addEventListener('blur', stopDragging);
-    document.addEventListener('visibilitychange', stopDragging);
-  }, [value, max, min, onChange]);
+  const endDrag = () => {
+    drag.current = null;
+  };
 
-  const handleDoubleClick = useCallback(() => {
-    onChange(0);
-  }, [onChange]);
+  const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const step = KEY_STEPS[event.key];
+    if (!step) return;
+    event.preventDefault();
+    set(value + step);
+  };
 
-  const rotation = ((value - min) / (max - min)) * 270 - 135;
+  const text = `${value > 0 ? '+' : ''}${value}`;
+  const turn = ((value - min) / (max - min) - 0.5) * SWEEP_DEGREES;
 
   return (
-    <div className='flex flex-col items-center gap-0.5' title={label} style={{ width: '2rem' }}>
+    <div className={styles.knob}>
       <div
-        ref={knobRef}
-        onMouseDown={handleMouseDown}
-        onDoubleClick={handleDoubleClick}
-        className='w-8 h-8 rounded-full bg-gray-700 cursor-pointer relative flex items-center justify-center select-none'
-        style={{
-          transform: `rotate(${rotation}deg)`,
-        }}
+        className={styles.dial}
+        role='slider'
+        tabIndex={0}
+        aria-label={accessibleLabel}
+        aria-valuemin={min}
+        aria-valuemax={max}
+        aria-valuenow={value}
+        aria-valuetext={`${text} ${unit}`}
+        title='Drag up or down. Double-click to reset.'
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={endDrag}
+        onPointerCancel={endDrag}
+        onDoubleClick={() => set(0)}
+        onKeyDown={handleKeyDown}
       >
-        <div className='absolute top-1 left-1/2 w-1 h-3 bg-white rounded-full transform -translate-x-1/2' />
+        <span className={styles.pointer} style={{ transform: `rotate(${turn}deg)` }} />
       </div>
-      <div className='text-xs'>{value}</div>
-      <span className='text-[10px] text-gray-400'>{label}</span>
+      <span className={styles.label}>{label}</span>
+      <span className={styles.value}>{text}</span>
     </div>
   );
 };

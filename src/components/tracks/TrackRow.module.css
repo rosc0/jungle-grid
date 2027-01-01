@@ -1,0 +1,100 @@
+.track {
+  display: grid;
+  grid-template: 'head steps knobs' auto 'panel panel panel' auto / 264px minmax(0, 1fr) auto;
+  column-gap: 16px;
+  align-items: center;
+}
+
+.head {
+  grid-area: head;
+  display: flex;
+  align-items: center;
+  gap: var(--px);
+  min-width: 0;
+}
+
+.name {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  height: 44px;
+  padding: 0 8px 0 0;
+  border: 0;
+  background: none;
+  font-size: 16px;
+  font-weight: 700;
+  text-align: left;
+}
+
+.chip {
+  flex: none;
+  width: 12px;
+  height: 24px;
+  background: var(--color);
+  transition: transform 80ms;
+}
+
+.name:active .chip {
+  transform: scaleY(1.5);
+}
+
+.text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.track .toggle {
+  width: 40px;
+  min-width: 40px;
+  padding-inline: 0;
+}
+
+.steps {
+  grid-area: steps;
+}
+
+.knobs {
+  grid-area: knobs;
+  display: flex;
+  gap: 12px;
+}
+
+.panel {
+  grid-area: panel;
+}
+
+.track[data-audible='false'] .name,
+.track[data-audible='false'] .steps,
+.track[data-audible='false'] .knobs {
+  opacity: 0.4;
+}
+
+@media (max-width: 1080px) {
+  .track {
+    grid-template: 'head knobs' auto 'steps steps' auto 'panel panel' auto / minmax(0, 1fr) auto;
+    row-gap: 4px;
+  }
+}
+
+@media (max-width: 760px) {
+  .track {
+    grid-template: 'head' auto 'steps' auto 'knobs' auto 'panel' auto / minmax(0, 1fr);
+  }
+
+  /* On phones the knobs live with the rest of the track's settings. */
+  .track[data-open='false'] .knobs {
+    display: none;
+  }
+
+  .knobs {
+    gap: 32px;
+    padding: 8px 0 0;
+  }
+
+  .track .toggle {
+    width: 44px;
+  }
+}

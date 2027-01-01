@@ -1,0 +1,33 @@
+.bars {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.tabs {
+  display: flex;
+  gap: var(--px);
+}
+
+.tab {
+  position: relative;
+}
+
+.tab[data-playing]::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 4px;
+  background: var(--hibiscus);
+}
+
+@media (max-width: 760px) {
+  .bars {
+    gap: 6px;
+  }
+
+  .bars button {
+    padding-inline: 9px;
+    font-size: 14px;
+  }
+}
