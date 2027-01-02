@@ -1,7 +1,7 @@
 import { memo } from 'react';
 import type { CSSProperties } from 'react';
 import { STEPS_PER_BAR, STEPS_PER_BEAT } from '../../constants/limits';
-import type { EditPattern } from '../../hooks/usePattern';
+import type { EditSong } from '../../hooks/useSong';
 import { useStepPainter } from '../../hooks/useStepPainter';
 import type { Brush, Track } from '../../types/sequencer';
 import styles from './StepRow.module.css';
@@ -11,7 +11,7 @@ interface StepRowProps {
   bar: number;
   length: number;
   brush: Brush;
-  edit: EditPattern;
+  edit: EditSong;
   onPreview: (track: Track) => void;
 }
 

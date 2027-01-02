@@ -1,0 +1,84 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { PRESETS, createPattern } from '../src/constants/presets.ts';
+import { emptyBassSteps, paintBass, parseBassLine } from '../src/lib/bass.ts';
+import { createHistory, historyReducer } from '../src/lib/history.ts';
+import { activePart, createSong, songReducer, songSections } from '../src/lib/song.ts';
+import type { BassStep } from '../src/types/sequencer.ts';
+
+const line = (text: string) => parseBassLine(text);
+const C = { note: 0, slide: false };
+
+test('every preset bass line is exactly as long as its pattern', () => {
+  for (const [id, { bass, length }] of Object.entries(PRESETS)) {
+    if (!bass) continue;
+    const words = bass.line.trim().split(/\s+/);
+    assert.equal(words.length, length, id);
+    const silent = words.filter((word) => word === '.').length;
+    const steps = createPattern(id).bass.steps.slice(0, length);
+    assert.equal(steps.filter((step) => step === 'off').length, silent, id);
+  }
+});
+
+test('dragging makes a note longer or shorter, and never stretches another one', () => {
+  let steps: BassStep[] = paintBass(emptyBassSteps(), 2, 6, C);
+  assert.deepEqual(steps, line('. . C1 - - - -'));
+  steps = paintBass(steps, 2, 4, C);
+  assert.deepEqual(steps, line('. . C1 - -'));
+  // A new note in the middle of a held one cuts it short.
+  assert.deepEqual(paintBass(line('C1 - - - -'), 2, 2, { note: 5, slide: true }), line('C1 - ~F1'));
+  assert.deepEqual(paintBass(line('C1 - - . C2'), 0, 0, null), line('. . . . C2'));
+});
+
+test('parts share a kit and tempo but keep their own notes', () => {
+  let song = createSong(createPattern('twoStep'));
+  song = songReducer(song, { type: 'addPart', partId: 'b', entryId: 'e' });
+  song = songReducer(song, { type: 'clearSteps' });
+  song = songReducer(song, { type: 'updateSettings', patch: { bpm: 150, length: 64 } });
+  song = songReducer(song, { type: 'updateTrack', trackId: 'kick', patch: { sampleId: 'kick3' } });
+  song = songReducer(song, { type: 'duplicateTrack', trackId: 'snare', newId: 'copy' });
+  const [a, b] = song.parts.map(({ pattern }) => pattern);
+  const original = createPattern('twoStep');
+  assert.deepEqual([a.bpm, a.length, b.length], [150, 16, 64]);
+  assert.equal(a.tracks[0].sampleId, 'kick3');
+  assert.deepEqual(a.tracks[0].steps, original.tracks[0].steps);
+  assert.deepEqual(a.tracks.find(({ id }) => id === 'copy')?.steps, original.tracks[1].steps);
+  assert.ok(b.tracks.every(({ steps }) => steps.every((kind) => kind === 'off')));
+});
+
+test('loading a beat into one part of many leaves the others alone', () => {
+  let song = createSong(createPattern('twoStep'));
+  song = songReducer(song, { type: 'addPart', partId: 'b', entryId: 'e' });
+  const before = song.parts[0].pattern;
+  song = songReducer(song, { type: 'load', pattern: createPattern('reeseRoller') });
+  assert.deepEqual(song.parts[0].pattern, before);
+  const { pattern } = activePart(song);
+  assert.equal(pattern.length, 32);
+  assert.deepEqual(pattern.bass.steps, createPattern('reeseRoller').bass.steps);
+});
+
+test('the running order can be edited, and never ends up empty', () => {
+  let song = createSong(createPattern());
+  const [first] = song.order;
+  song = songReducer(song, { type: 'addPart', partId: 'b', entryId: 'e' });
+  assert.deepEqual(song.parts.map(({ name }) => name), ['A', 'B']);
+  song = songReducer(song, { type: 'setTimes', entryId: 'e', times: 4 });
+  song = songReducer(song, { type: 'moveEntry', entryId: 'e', by: -1 });
+  song = songReducer(song, { type: 'moveEntry', entryId: 'e', by: -1 });
+  assert.deepEqual(songSections(song).map(({ partId, times }) => [partId, times]), [['b', 4], ['part-a', 1]]);
+  song = songReducer(song, { type: 'removeEntry', entryId: first.id });
+  song = songReducer(song, { type: 'removePart' });
+  assert.deepEqual(song.order.map(({ partId }) => partId), ['part-a']);
+  assert.equal(songReducer(song, { type: 'removePart' }), song);
+  assert.equal(songReducer(song, { type: 'removeEntry', entryId: 'e' }), song);
+});
+
+test('undo goes back to the part where the edit was made', () => {
+  let history = createHistory(createSong(createPattern()));
+  history = historyReducer(history, { type: 'edit', action: { type: 'addPart', partId: 'b', entryId: 'e' } });
+  history = historyReducer(history, { type: 'edit', action: { type: 'clearSteps' } });
+  history = historyReducer(history, { type: 'select', partId: 'part-a' });
+  history = historyReducer(history, { type: 'undo' });
+  assert.equal(history.present.activeId, 'b');
+  assert.deepEqual(activePart(history.present).pattern, createPattern());
+});

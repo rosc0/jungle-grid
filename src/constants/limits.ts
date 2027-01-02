@@ -12,3 +12,10 @@ export const PITCH_RANGE = { min: -18, max: 18 } as const;
 export const LEVEL_RANGE = { min: -24, max: 6 } as const;
 
 export const MAX_TRACKS = 16;
+
+export const MAX_PARTS = 8;
+/** Blocks in the running order */
+export const MAX_ENTRIES = 32;
+/** How often one block can repeat */
+export const MAX_TIMES = 16;
+export const MAX_NAME_LENGTH = 24;

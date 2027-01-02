@@ -3,7 +3,8 @@ import { test } from 'node:test';
 import { PRESETS, createPattern, parseSteps } from '../src/constants/presets.ts';
 import { createHistory, historyReducer } from '../src/lib/history.ts';
 import { audibleTracks, patternReducer } from '../src/lib/pattern.ts';
-import { parsePattern } from '../src/lib/storage.ts';
+import { createSong } from '../src/lib/song.ts';
+import { toPattern } from '../src/lib/storage.ts';
 import { humanFeel, secondsPerStep, swingOffset } from '../src/lib/timing.ts';
 
 const ids = (tracks: { id: string }[]) => tracks.map((track) => track.id);
@@ -34,15 +35,15 @@ test('shortening and lengthening a pattern keeps the hidden steps', () => {
 test('solo survives adding, duplicating and removing tracks', () => {
   let pattern = patternReducer(createPattern(), { type: 'toggleSolo', trackId: 'hat' });
   pattern = patternReducer(pattern, { type: 'duplicateTrack', trackId: 'kick', newId: 'copy' });
-  assert.deepEqual(ids(audibleTracks(pattern.tracks)), ['hat']);
+  assert.deepEqual(ids(audibleTracks(pattern)), ['hat']);
   pattern = patternReducer(pattern, { type: 'removeTrack', trackId: 'hat' });
-  assert.equal(audibleTracks(pattern.tracks).length, 8);
+  assert.equal(audibleTracks(pattern).length, 8);
 });
 
 test('muting a soloed track brings the others back instead of leaving silence', () => {
   let pattern = patternReducer(createPattern(), { type: 'toggleSolo', trackId: 'kick' });
   pattern = patternReducer(pattern, { type: 'toggleMute', trackId: 'kick' });
-  assert.equal(audibleTracks(pattern.tracks).length, 7);
+  assert.equal(audibleTracks(pattern).length, 7);
 });
 
 test('the last track cannot be removed', () => {
@@ -60,7 +61,7 @@ test('repeat copies the pattern into a second half, up to 64 steps', () => {
 });
 
 test('a drag undoes in one go, and redo brings it back', () => {
-  let history = createHistory(createPattern('empty'));
+  let history = createHistory(createSong(createPattern('empty')));
   for (const step of [0, 1, 2]) {
     history = historyReducer(history, {
       type: 'edit',
@@ -70,17 +71,20 @@ test('a drag undoes in one go, and redo brings it back', () => {
   }
   const painted = history.present;
   history = historyReducer(history, { type: 'undo' });
-  assert.deepEqual(history.present, createPattern('empty'));
+  assert.deepEqual(history.present, createSong(createPattern('empty')));
   assert.equal(historyReducer(history, { type: 'redo' }).present, painted);
 });
 
 test('saved patterns load back, and damaged ones are repaired or refused', () => {
   const pattern = createPattern();
-  assert.deepEqual(parsePattern(JSON.stringify(pattern)), pattern);
-  assert.equal(parsePattern('not json'), null);
-  assert.equal(parsePattern('{"tracks":[]}'), null);
-  assert.equal(parsePattern('{"tracks":[{"id":"a","sampleId":"constructor"}]}'), null);
-  const repaired = parsePattern('{"bpm":9999,"tracks":[{"id":"a","sampleId":"kick1","steps":["hit","??"]}]}');
+  assert.deepEqual(toPattern(JSON.parse(JSON.stringify(pattern))), pattern);
+  assert.equal(toPattern('nonsense'), null);
+  assert.equal(toPattern({ tracks: [] }), null);
+  assert.equal(toPattern({ tracks: [{ id: 'a', sampleId: 'constructor' }] }), null);
+  const repaired = toPattern({
+    bpm: 9999,
+    tracks: [{ id: 'a', sampleId: 'kick1', steps: ['hit', '??'] }],
+  });
   assert.equal(repaired?.bpm, 300);
   assert.deepEqual(repaired?.tracks[0].steps, parseSteps('x'));
 });

@@ -9,7 +9,9 @@ import type { DrumEngine } from '../audio/DrumEngine';
 export const usePlayhead = (
   grid: RefObject<HTMLElement | null>,
   engine: DrumEngine,
-  isPlaying: boolean
+  isPlaying: boolean,
+  /** Nothing is marked while the song plays a different part from the one on screen */
+  partId: string
 ) => {
   useEffect(() => {
     if (!isPlaying) return;
@@ -17,15 +19,16 @@ export const usePlayhead = (
     const clear = () =>
       element?.querySelectorAll('[data-now]').forEach((pad) => pad.removeAttribute('data-now'));
 
-    const unsubscribe = engine.onStep(({ step }) => {
+    const unsubscribe = engine.onStep((event) => {
       clear();
+      if (event.partId !== partId) return;
       element
-        ?.querySelectorAll(`[data-step="${step}"]`)
+        ?.querySelectorAll(`[data-step="${event.step}"]`)
         .forEach((pad) => pad.setAttribute('data-now', ''));
     });
     return () => {
       unsubscribe();
       clear();
     };
-  }, [grid, engine, isPlaying]);
+  }, [grid, engine, isPlaying, partId]);
 };

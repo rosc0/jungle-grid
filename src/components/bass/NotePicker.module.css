@@ -1,0 +1,27 @@
+.picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+
+.keys,
+.group {
+  display: flex;
+  gap: var(--px);
+}
+
+.picker .sharp[aria-pressed='false'] {
+  background: var(--forest-900);
+}
+
+@media (max-width: 760px) {
+  .keys {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    width: 100%;
+  }
+
+  .keys button {
+    padding-inline: 0;
+  }
+}

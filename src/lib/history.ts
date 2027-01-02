@@ -1,13 +1,13 @@
-import { patternReducer } from './pattern.ts';
-import type { PatternAction } from './pattern.ts';
-import type { Pattern } from '../types/sequencer.ts';
+import { songReducer } from './song.ts';
+import type { SongAction } from './song.ts';
+import type { Song } from '../types/sequencer.ts';
 
 const MAX_UNDO = 100;
 
 export interface History {
-  past: Pattern[];
-  present: Pattern;
-  future: Pattern[];
+  past: Song[];
+  present: Song;
+  future: Song[];
   /** Gesture that made the latest edit, if it was part of one */
   gesture?: string;
 }
@@ -15,12 +15,13 @@ export interface History {
 export type HistoryAction =
   | { type: 'undo' }
   | { type: 'redo' }
+  | { type: 'select'; partId: string }
   /** Edits that share a gesture (one drag, one knob turn) undo together */
-  | { type: 'edit'; action: PatternAction; gesture?: string };
+  | { type: 'edit'; action: SongAction; gesture?: string };
 
-export const createHistory = (pattern: Pattern): History => ({
+export const createHistory = (song: Song): History => ({
   past: [],
-  present: pattern,
+  present: song,
   future: [],
 });
 
@@ -36,8 +37,12 @@ export const historyReducer = (history: History, action: HistoryAction): History
       if (future.length === 0) return history;
       return { past: [...past, present], present: future[0], future: future.slice(1) };
 
+    // Looking at another part isn't an edit, so there's nothing to undo.
+    case 'select':
+      return { ...history, present: songReducer(present, { type: 'selectPart', partId: action.partId }) };
+
     case 'edit': {
-      const next = patternReducer(present, action.action);
+      const next = songReducer(present, action.action);
       if (next === present) return history;
       const sameGesture = action.gesture !== undefined && action.gesture === history.gesture;
       return {

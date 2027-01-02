@@ -1,7 +1,7 @@
 import { useId } from 'react';
 import { FAMILY_LABELS, SAMPLES } from '../../constants/samples';
 import type { SampleFamily } from '../../constants/samples';
-import type { EditPattern } from '../../hooks/usePattern';
+import type { EditSong } from '../../hooks/useSong';
 import { createId } from '../../lib/createId';
 import type { Track } from '../../types/sequencer';
 import Button from '../ui/Button';
@@ -13,7 +13,7 @@ interface TrackPanelProps {
   track: Track;
   canRemove: boolean;
   canDuplicate: boolean;
-  edit: EditPattern;
+  edit: EditSong;
   onPreview: (track: Track) => void;
 }
 

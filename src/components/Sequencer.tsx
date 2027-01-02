@@ -1,27 +1,31 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { MAX_TRACKS, STEPS_PER_BAR } from '../constants/limits';
 import { useDrumEngine } from '../hooks/useDrumEngine';
 import { useInstall } from '../hooks/useInstall';
-import { usePattern } from '../hooks/usePattern';
+import { useSong } from '../hooks/useSong';
 import { usePlayhead } from '../hooks/usePlayhead';
 import { useShortcuts } from '../hooks/useShortcuts';
 import { createId } from '../lib/createId';
-import { audibleTracks, canFill } from '../lib/pattern';
-import type { Brush, Track } from '../types/sequencer';
+import { audibleTracks, canFill, isBassAudible } from '../lib/pattern';
+import { activePart, songSections } from '../lib/song';
+import type { BassNote, Brush, Track } from '../types/sequencer';
+import BassTrack from './bass/BassTrack';
 import Dock from './controls/Dock';
 import Transport from './controls/Transport';
 import JungleScene from './scene/JungleScene';
 import styles from './Sequencer.module.css';
+import SongPanel from './song/SongPanel';
 import BarTabs from './tracks/BarTabs';
 import TrackRow from './tracks/TrackRow';
 import Button from './ui/Button';
 import Icon from './ui/Icon';
 
-/** The whole app: wires the pattern and the audio engine to the controls. */
+/** The whole app: wires the song and the audio engine to the controls. */
 const Sequencer = () => {
   const {
-    pattern,
+    song,
     edit,
+    selectPart,
     undo,
     redo,
     canUndo,
@@ -30,10 +34,21 @@ const Sequencer = () => {
     keepShared,
     leaveShared,
     isLinkDamaged,
-  } = usePattern();
+  } = useSong();
+  const part = activePart(song);
+  const { pattern } = part;
+  const hasManyParts = song.parts.length > 1;
+  const [wantsSong, setWantsSong] = useState(hasManyParts);
+  const isSongMode = wantsSong && hasManyParts;
+  const sections = useMemo(() => {
+    if (isSongMode) return songSections(song);
+    const { id, pattern: loop } = activePart(song);
+    return [{ partId: id, pattern: loop, times: 1 }];
+  }, [isSongMode, song]);
+
   const install = useInstall();
   const { engine, isPlaying, togglePlay, metronome, toggleMetronome, error, dismissError } =
-    useDrumEngine(pattern);
+    useDrumEngine(sections);
   const [brush, setBrush] = useState<Brush>('hit');
   const [selectedBar, setSelectedBar] = useState(0);
   const [fillVariant, setFillVariant] = useState(0);
@@ -41,11 +56,11 @@ const Sequencer = () => {
   const grid = useRef<HTMLDivElement>(null);
 
   const { tracks, length } = pattern;
-  const audibleIds = new Set(audibleTracks(tracks).map((track) => track.id));
+  const audibleIds = new Set(audibleTracks(pattern).map((track) => track.id));
   // The selected bar disappears if the pattern gets shorter.
   const bar = Math.min(selectedBar, Math.ceil(length / STEPS_PER_BAR) - 1);
 
-  usePlayhead(grid, engine, isPlaying);
+  usePlayhead(grid, engine, isPlaying, part.id);
   useShortcuts({ onPlayStop: togglePlay, onUndo: undo, onRedo: redo });
 
   const preview = useCallback(
@@ -59,6 +74,13 @@ const Sequencer = () => {
       if (!isPlaying) preview(track);
     },
     [isPlaying, preview]
+  );
+
+  const previewBass = useCallback(
+    (note: BassNote) => {
+      engine.previewBass(note).catch((cause) => console.error('Could not play bass:', cause));
+    },
+    [engine]
   );
 
   return (
@@ -102,15 +124,28 @@ const Sequencer = () => {
 
         <Transport
           pattern={pattern}
+          song={song}
+          isSongMode={isSongMode}
           edit={edit}
           metronome={metronome}
           onToggleMetronome={toggleMetronome}
           onInstall={install}
         />
 
+        <SongPanel
+          engine={engine}
+          song={song}
+          isPlaying={isPlaying}
+          isSongMode={isSongMode}
+          onSongModeChange={setWantsSong}
+          onSelectPart={selectPart}
+          edit={edit}
+        />
+
         <BarTabs
           engine={engine}
           isPlaying={isPlaying}
+          partId={part.id}
           length={length}
           bar={bar}
           onBarChange={setSelectedBar}
@@ -139,6 +174,15 @@ const Sequencer = () => {
               onStepAdded={previewIfStopped}
             />
           ))}
+          <BassTrack
+            bass={pattern.bass}
+            isAudible={isBassAudible(pattern)}
+            isPlaying={isPlaying}
+            bar={bar}
+            length={length}
+            edit={edit}
+            onPreview={previewBass}
+          />
         </div>
 
         <Button
