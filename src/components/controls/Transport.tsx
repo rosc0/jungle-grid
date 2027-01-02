@@ -21,6 +21,7 @@ interface TransportProps {
   onToggleMetronome: () => void;
   /** Missing when the browser can't install the app, or already has */
   onInstall: (() => void) | null;
+  onJam: () => void;
 }
 
 /** Settings and actions for the whole pattern. */
@@ -32,6 +33,7 @@ const Transport = ({
   metronome,
   onToggleMetronome,
   onInstall,
+  onJam,
 }: TransportProps) => {
   const { bpm, swing, humanise, length } = pattern;
 
@@ -103,6 +105,9 @@ const Transport = ({
         <Button onClick={() => edit({ type: 'clearSteps' })}>Clear steps</Button>
         <Button onClick={exportMidi}>Export MIDI</Button>
         <ShareButton getHash={() => toShareHash(song)} />
+        <Button title='Play along on big animal pads' onClick={onJam}>
+          Jam
+        </Button>
         {onInstall && <Button onClick={onInstall}>Install app</Button>}
       </div>
     </div>

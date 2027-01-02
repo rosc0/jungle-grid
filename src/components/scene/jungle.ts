@@ -1,4 +1,4 @@
-import { FROG, FROG_HOP, MACAW, MACAW_FLAP, drawSprite } from './sprites';
+import { CROC, CROC_SNAP, FROG, FROG_HOP, JAGUAR, MACAW, MACAW_FLAP, MONKEY, MONKEY_CHEER, drawSprite } from './sprites';
 
 /** How strongly each part of the scene is reacting, from 0 (still) to 1 (just hit). */
 export interface Energy {
@@ -6,6 +6,22 @@ export interface Energy {
   snare: number;
   hat: number;
   crash: number;
+  bass: number;
+}
+
+/** The animals that come and go */
+export type Visitor = 'croc' | 'monkey' | 'jaguar';
+
+export const VISITORS: Visitor[] = ['croc', 'monkey', 'jaguar'];
+
+export interface Frame {
+  energy: Energy;
+  litGroup: number;
+  rain: number;
+  /** How far into view each visitor is, from 0 to 1 */
+  visitors: Record<Visitor, number>;
+  /** In milliseconds. Only moves while the beat plays. */
+  time: number;
 }
 
 interface Firefly {
@@ -18,6 +34,7 @@ interface Firefly {
 export interface Jungle {
   width: number;
   height: number;
+  isNight: boolean;
   backdrop: HTMLCanvasElement;
   foliage: HTMLCanvasElement;
   fireflies: Firefly[];
@@ -25,10 +42,20 @@ export interface Jungle {
 
 export const FIREFLY_GROUPS = 3;
 
-const SKY = ['#1d5f66', '#2f8077', '#6ba27a', '#c7b56b', '#ffb02e', '#ff8a4c'];
-const SUN = '#fff0b8';
-const FAR_TREES = '#2c7560';
-const MID_TREES = '#1d5c4c';
+const DAY = {
+  sky: ['#1d5f66', '#2f8077', '#6ba27a', '#c7b56b', '#ffb02e', '#ff8a4c'],
+  sun: '#fff0b8',
+  farTrees: '#2c7560',
+  midTrees: '#1d5c4c',
+};
+const NIGHT = {
+  sky: ['#10152e', '#171f42', '#232e5c', '#374078', '#5b4f8c', '#7d5f96'],
+  sun: '#e9edff',
+  farTrees: '#1f4a58',
+  midTrees: '#163d44',
+};
+const RAIN = '#b5dbe6';
+const MAX_RAIN = 3;
 /** Same as the page background, so the undergrowth runs straight into the app. */
 const FOLIAGE = '#124138';
 const FOLIAGE_EDGE = '#2a6d52';
@@ -49,16 +76,16 @@ const createLayer = (width: number, height: number) => {
   return { canvas, context: canvas.getContext('2d')! };
 };
 
-const drawSky = (context: CanvasRenderingContext2D, width: number, height: number) => {
-  const bandHeight = height / SKY.length;
+const drawSky = (context: CanvasRenderingContext2D, width: number, height: number, sky: string[]) => {
+  const bandHeight = height / sky.length;
   for (let y = 0; y < height; y++) {
     const position = y / bandHeight;
-    const band = Math.min(SKY.length - 1, Math.floor(position));
-    context.fillStyle = SKY[band];
+    const band = Math.min(sky.length - 1, Math.floor(position));
+    context.fillStyle = sky[band];
     context.fillRect(0, y, width, 1);
 
     // Blend into the next band with a checkerboard.
-    const next = SKY[band + 1];
+    const next = sky[band + 1];
     const progress = position - band;
     if (!next || progress < 0.5) continue;
     context.fillStyle = next;
@@ -78,6 +105,22 @@ const drawCircle = (
   for (let y = -radius; y <= radius; y++) {
     const half = Math.round(Math.sqrt(radius * radius - y * y));
     context.fillRect(centerX - half, centerY + y, half * 2, 1);
+  }
+};
+
+/** A circle with another one bitten out of its left side */
+const drawCrescent = (
+  context: CanvasRenderingContext2D,
+  centerX: number,
+  centerY: number,
+  radius: number
+) => {
+  for (let y = -radius; y <= radius; y++) {
+    for (let x = -radius; x <= radius; x++) {
+      const isInside = Math.hypot(x, y) <= radius;
+      const isBitten = Math.hypot(x + radius * 0.5, y + radius * 0.25) < radius * 0.85;
+      if (isInside && !isBitten) context.fillRect(centerX + x, centerY + y, 1, 1);
+    }
   }
 };
 
@@ -122,17 +165,27 @@ const drawFrond = (
 };
 
 /** Draw the parts that don't change, once per size. */
-export const createJungle = (width: number, height: number): Jungle => {
+export const createJungle = (width: number, height: number, isNight: boolean): Jungle => {
+  const { sky, sun, farTrees, midTrees } = isNight ? NIGHT : DAY;
   const random = createRandom(1994);
 
   const { canvas: backdrop, context } = createLayer(width, height);
-  drawSky(context, width, height);
-  context.fillStyle = SUN;
-  drawCircle(context, Math.round(width * 0.62), Math.round(height * 0.52), Math.round(height * 0.24));
-  context.fillStyle = FAR_TREES;
+  drawSky(context, width, height, sky);
+  context.fillStyle = sun;
+  if (isNight) {
+    // Its own numbers, so the trees stay put when night falls.
+    const starRandom = createRandom(174);
+    for (let i = 0; i < width / 6; i++) {
+      context.fillRect(Math.round(starRandom() * width), Math.round(starRandom() * height * 0.5), 1, 1);
+    }
+  }
+  const [sunX, sunY, sunRadius] = [width * 0.62, height * 0.52, height * 0.24].map(Math.round);
+  if (isNight) drawCrescent(context, sunX, sunY, sunRadius);
+  else drawCircle(context, sunX, sunY, sunRadius);
+  context.fillStyle = farTrees;
   context.fillRect(0, Math.round(height * 0.58), width, height);
-  drawTrees(context, random, { width, height, top: height * 0.55, size: 7, color: FAR_TREES });
-  drawTrees(context, random, { width, height, top: height * 0.68, size: 9, color: MID_TREES });
+  drawTrees(context, random, { width, height, top: height * 0.55, size: 7, color: farTrees });
+  drawTrees(context, random, { width, height, top: height * 0.68, size: 9, color: midTrees });
 
   const { canvas: foliage, context: front } = createLayer(width, height + BOUNCE);
   for (let x = 0; x < width + 20; x += 13 + Math.round(random() * 9)) {
@@ -149,22 +202,21 @@ export const createJungle = (width: number, height: number): Jungle => {
     group: i % FIREFLY_GROUPS,
   }));
 
-  return { width, height, backdrop, foliage, fireflies };
+  return { width, height, isNight, backdrop, foliage, fireflies };
 };
 
 /** Draw one frame. */
 export const drawJungle = (
   context: CanvasRenderingContext2D,
-  { width, height, backdrop, foliage, fireflies }: Jungle,
-  energy: Energy,
-  litGroup: number
+  { width, height, isNight, backdrop, foliage, fireflies }: Jungle,
+  { energy, litGroup, rain, visitors, time }: Frame
 ) => {
   context.drawImage(backdrop, 0, 0);
 
   // Crash: a ring spreads out from the sun.
   if (energy.crash > 0.02) {
     const radius = Math.round(height * (0.28 + (1 - energy.crash) * 0.5));
-    context.fillStyle = SUN;
+    context.fillStyle = (isNight ? NIGHT : DAY).sun;
     for (let angle = 0; angle < Math.PI * 2; angle += Math.PI / 16) {
       const size = energy.crash > 0.5 ? 2 : 1;
       context.fillRect(
@@ -186,11 +238,41 @@ export const drawJungle = (
   if (energy.snare > 0.35) drawSprite(context, MACAW_FLAP, birdX, branchY - 15);
   else drawSprite(context, MACAW, birdX, branchY - 13);
 
+  // The monkey hangs from above and cheers with the macaw.
+  if (visitors.monkey > 0) {
+    const sprite = energy.snare > 0.35 ? MONKEY_CHEER : MONKEY;
+    const y = Math.round((visitors.monkey - 1) * sprite.length);
+    drawSprite(context, sprite, Math.round(width * 0.735), y);
+  }
+
+  // The jaguar peeks over the undergrowth, and ducks a little on each kick.
+  if (visitors.jaguar > 0) {
+    const y = height - Math.round(visitors.jaguar * 15) + Math.round(energy.kick * 2);
+    drawSprite(context, JAGUAR, Math.round(width * 0.31), y);
+  }
+
   // Kick: the frog hops and the undergrowth bounces.
   const hop = energy.kick > 0.3;
   const frogX = Math.round(width * 0.47);
   context.drawImage(foliage, 0, Math.round(energy.kick * -BOUNCE));
   drawSprite(context, hop ? FROG_HOP : FROG, frogX, height - 12 - Math.round(energy.kick * 7));
+
+  // Bass: the croc opens wide for as long as a note lasts.
+  if (visitors.croc > 0) {
+    const sprite = energy.bass > 0.4 ? CROC_SNAP : CROC;
+    const y = height - Math.round(visitors.croc * (sprite.length + 2));
+    drawSprite(context, sprite, Math.round(width * 0.06), y);
+  }
+
+  // Slanted streaks. Each one falls at its own speed.
+  context.fillStyle = RAIN;
+  const drops = Math.round((rain / MAX_RAIN) * width * 0.35);
+  for (let i = 0; i < drops; i++) {
+    const fall = (i * 37 + time * (0.06 + (i % 5) * 0.012)) % (height + 6);
+    const x = (i * 53 + width * 2 - Math.round(fall / 3)) % width;
+    context.fillRect(x, Math.round(fall) - 6, 1, 2);
+    context.fillRect(x - 1, Math.round(fall) - 4, 1, 2);
+  }
 
   // Hats: fireflies light up.
   for (const { x, y, group } of fireflies) {

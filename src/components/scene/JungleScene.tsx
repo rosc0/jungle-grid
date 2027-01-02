@@ -1,26 +1,68 @@
 import { useEffect, useRef } from 'react';
 import type { DrumEngine } from '../../audio/DrumEngine';
-import { FIREFLY_GROUPS, createJungle, drawJungle } from './jungle';
-import type { Energy, Jungle } from './jungle';
+import type { SampleFamily } from '../../constants/samples';
+import { moodOf } from '../../lib/mood';
+import type { Mood } from '../../lib/mood';
+import type { Pattern } from '../../types/sequencer';
+import { FIREFLY_GROUPS, VISITORS, createJungle, drawJungle } from './jungle';
+import type { Energy, Frame, Jungle } from './jungle';
 import styles from './JungleScene.module.css';
 import Wordmark from './Wordmark';
 
 /** Roughly how long each reaction takes to settle, in milliseconds. */
-const SETTLE_MS: Energy = { kick: 90, snare: 130, hat: 80, crash: 350 };
+const SETTLE_MS: Energy = { kick: 90, snare: 130, hat: 80, crash: 350, bass: 130 };
+/** How quickly animals arrive and leave */
+const ARRIVE_MS = 220;
 
 const PARTS = Object.keys(SETTLE_MS) as (keyof Energy)[];
 
 interface JungleSceneProps {
   engine: DrumEngine;
+  /** The part on screen. While a song plays, the scene follows the part being heard. */
+  pattern: Pattern;
   isPlaying: boolean;
+  /** Pads are being tapped, so the scene needs to react without the beat */
+  isJamming: boolean;
 }
 
-/** The header. Kicks, snares, hats and crashes each move something in the jungle. */
-const JungleScene = ({ engine, isPlaying }: JungleSceneProps) => {
+/** The header. Everything you hear moves something, and the beat decides who turns up. */
+const JungleScene = ({ engine, pattern, isPlaying, isJamming }: JungleSceneProps) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const energy = useRef<Energy>({ kick: 0, snare: 0, hat: 0, crash: 0 });
-  const litGroup = useRef(0);
   const jungle = useRef<Jungle | null>(null);
+  const mood = useRef<Mood | null>(null);
+  const frame = useRef<Frame>({
+    energy: { kick: 0, snare: 0, hat: 0, crash: 0, bass: 0 },
+    litGroup: 0,
+    rain: 0,
+    visitors: { croc: 0, monkey: 0, jaguar: 0 },
+    time: 0,
+  });
+  const isLive = isPlaying || isJamming;
+
+  const draw = useRef(() => {
+    const context = canvasRef.current?.getContext('2d');
+    if (context && jungle.current) drawJungle(context, jungle.current, frame.current);
+  });
+
+  /** Night changes the whole backdrop. Everything else is read on each frame. */
+  const changeMood = useRef((next: Mood) => {
+    mood.current = next;
+    frame.current.rain = next.rain;
+    const { current } = jungle;
+    if (current && current.isNight !== next.isNight) {
+      jungle.current = createJungle(current.width, current.height, next.isNight);
+    }
+  });
+
+  // When nothing's moving, animals simply appear.
+  useEffect(() => {
+    if (isPlaying) return;
+    const next = moodOf(pattern);
+    changeMood.current(next);
+    if (isJamming) return;
+    for (const visitor of VISITORS) frame.current.visitors[visitor] = next[visitor] ? 1 : 0;
+    draw.current();
+  }, [pattern, isPlaying, isJamming]);
 
   // Redraw the jungle at a whole number of screen pixels per "pixel" when the size changes.
   useEffect(() => {
@@ -37,8 +79,8 @@ const JungleScene = ({ engine, isPlaying }: JungleSceneProps) => {
       canvas.height = height;
       canvas.style.width = `${width * scale}px`;
       canvas.style.height = `${height * scale}px`;
-      jungle.current = createJungle(width, height);
-      drawJungle(canvas.getContext('2d')!, jungle.current, energy.current, litGroup.current);
+      jungle.current = createJungle(width, height, mood.current?.isNight ?? false);
+      draw.current();
     };
     resize();
     const observer = new ResizeObserver(resize);
@@ -46,38 +88,66 @@ const JungleScene = ({ engine, isPlaying }: JungleSceneProps) => {
     return () => observer.disconnect();
   }, []);
 
-  // Animate only while the beat plays. Nothing runs when it's stopped.
+  // Animate only while there's something to hear. Nothing runs when it's quiet.
   useEffect(() => {
-    const context = canvasRef.current?.getContext('2d');
-    if (!context || !isPlaying) return;
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (!isLive) return;
+    const isStill = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-    const levels = energy.current;
-    const unsubscribe = engine.onStep(({ families }) => {
+    const state = frame.current;
+    const drawFrame = draw.current;
+    const { energy, visitors } = state;
+    const react = (families: SampleFamily[], hasBass: boolean) => {
       for (const family of families) {
-        if (family !== 'fx') levels[family] = 1;
+        if (family !== 'fx') energy[family] = 1;
       }
-      if (families.includes('hat')) litGroup.current = (litGroup.current + 1) % FIREFLY_GROUPS;
-    });
+      if (hasBass) energy.bass = 1;
+      if (families.includes('hat')) state.litGroup = (state.litGroup + 1) % FIREFLY_GROUPS;
+    };
 
-    let frame = 0;
+    let heard: Pattern | null = null;
+    const unsubscribe = [
+      engine.onStep(({ families, hasBass, section }) => {
+        const next = engine.sections[section]?.pattern;
+        if (next && next !== heard) {
+          heard = next;
+          changeMood.current(moodOf(next));
+          if (isStill) {
+            for (const visitor of VISITORS) visitors[visitor] = mood.current![visitor] ? 1 : 0;
+            draw.current();
+          }
+        }
+        if (!isStill) react(families, hasBass);
+      }),
+      engine.onTap(({ families, hasBass }) => {
+        if (!isStill) react(families, hasBass);
+      }),
+    ];
+
+    let request = 0;
     let lastTime = performance.now();
     const animate = (time: number) => {
       const elapsed = Math.max(0, time - lastTime);
       lastTime = time;
-      if (jungle.current) drawJungle(context, jungle.current, levels, litGroup.current);
-      for (const part of PARTS) levels[part] *= Math.exp(-elapsed / SETTLE_MS[part]);
-      frame = requestAnimationFrame(animate);
+      state.time += elapsed;
+      for (const visitor of VISITORS) {
+        const target = mood.current?.[visitor] ? 1 : 0;
+        const gap = target - visitors[visitor];
+        visitors[visitor] =
+          Math.abs(gap) < 0.02 ? target : visitors[visitor] + gap * (1 - Math.exp(-elapsed / ARRIVE_MS));
+      }
+      draw.current();
+      for (const part of PARTS) energy[part] *= Math.exp(-elapsed / SETTLE_MS[part]);
+      request = requestAnimationFrame(animate);
     };
-    frame = requestAnimationFrame(animate);
+    if (!isStill) request = requestAnimationFrame(animate);
 
     return () => {
-      unsubscribe();
-      cancelAnimationFrame(frame);
-      for (const part of PARTS) levels[part] = 0;
-      if (jungle.current) drawJungle(context, jungle.current, levels, litGroup.current);
+      for (const stop of unsubscribe) stop();
+      cancelAnimationFrame(request);
+      for (const part of PARTS) energy[part] = 0;
+      drawFrame();
     };
-  }, [engine, isPlaying]);
+  }, [engine, isLive]);
 
   return (
     <header className={styles.scene}>

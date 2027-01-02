@@ -29,6 +29,9 @@ export interface StepEvent {
   hasBass: boolean;
 }
 
+/** Sent when a pad is tapped. */
+export type TapEvent = Pick<StepEvent, 'families' | 'hasBass'>;
+
 interface Voice {
   source: AudioBufferSourceNode;
   gain: GainNode;
@@ -64,6 +67,9 @@ export class DrumEngine {
   private voices = new Map<string, Voice>();
   private sources = new Set<AudioBufferSourceNode>();
   private listeners = new Set<(event: StepEvent) => void>();
+  private tapListeners = new Set<(event: TapEvent) => void>();
+  /** The last step to be heard, and when */
+  private heard: (StepEvent & { time: number }) | null = null;
   private queue: (StepEvent & { time: number })[] = [];
   private bass: ReeseBass | null = null;
   private bassPreview: ReeseBass | null = null;
@@ -127,6 +133,7 @@ export class DrumEngine {
     this.stopTicker = null;
     cancelAnimationFrame(this.frame);
     this.queue = [];
+    this.heard = null;
     for (const source of this.sources) source.stop();
     this.sources.clear();
     this.voices.clear();
@@ -140,6 +147,48 @@ export class DrumEngine {
     const { file } = SAMPLES[track.sampleId];
     await this.loadBuffer(file);
     this.playTrack(track, context.currentTime, 1);
+  }
+
+  /** Get audio going from a button press, so that the first pad tap isn't late. */
+  async warmUp() {
+    await this.openContext();
+    await this.loadSounds();
+  }
+
+  /** Play a pad. Like a preview, but the jungle reacts too. */
+  tap(track: Track) {
+    this.emitTap({ families: [SAMPLES[track.sampleId].family], hasBass: false });
+    return this.preview(track);
+  }
+
+  tapBass(note: BassNote) {
+    this.emitTap({ families: [], hasBass: true });
+    return this.previewBass(note);
+  }
+
+  onTap(listener: (event: TapEvent) => void) {
+    this.tapListeners.add(listener);
+    return () => {
+      this.tapListeners.delete(listener);
+    };
+  }
+
+  private emitTap(event: TapEvent) {
+    for (const listener of this.tapListeners) listener(event);
+  }
+
+  /** The step closest to what's being heard right now, which may be the one about to play. */
+  nearestStep(): { partId: string; step: number } | null {
+    if (!this.context || !this.heard) return null;
+    const now = this.heardTime(this.context);
+    const closest = [this.heard, ...this.queue].reduce((best, step) =>
+      Math.abs(step.time - now) < Math.abs(best.time - now) ? step : best
+    );
+    return { partId: closest.partId, step: closest.step };
+  }
+
+  private heardTime(context: AudioContext) {
+    return context.currentTime - (context.outputLatency || 0);
   }
 
   /** Play one bass note, so you can hear it while the loop is stopped. */
@@ -340,9 +389,10 @@ export class DrumEngine {
   /** Tell listeners about queued steps once they reach the speakers. */
   private emitHeardSteps = () => {
     if (!this.context || !this.stopTicker) return;
-    const heardTime = this.context.currentTime - (this.context.outputLatency || 0);
+    const heardTime = this.heardTime(this.context);
     while (this.queue.length > 0 && this.queue[0].time <= heardTime) {
       const event = this.queue.shift()!;
+      this.heard = event;
       for (const listener of this.listeners) listener(event);
     }
     this.frame = requestAnimationFrame(this.emitHeardSteps);
