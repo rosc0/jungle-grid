@@ -55,9 +55,9 @@ test('a whole song survives the trip, bass and keys included', () => {
   song = songReducer(song, { type: 'updateSound', synth: 'keys', patch: { echo: 77 } });
   song = songReducer(song, { type: 'addPart', partId: 'x', entryId: 'y' });
   song = songReducer(song, { type: 'renamePart', name: 'Drop' });
-  song = songReducer(song, { type: 'load', pattern: createPattern('reeseRoller') });
+  song = songReducer(song, { type: 'clearSteps' });
   song = songReducer(song, { type: 'addPart', partId: 'z', entryId: 'w' });
-  song = songReducer(song, { type: 'load', pattern: createPattern('deepJungle') });
+  song = songReducer(song, { type: 'paintNote', synth: 'keys', start: 2, end: 6, note: { note: 9, chord: 'maj9' } });
   song = songReducer(song, { type: 'setTimes', entryId: 'y', times: 4 });
   const copy = fromShareHash(toShareHash(song));
   assert.deepEqual(copy?.parts.map(({ name, pattern }) => ({ name, pattern })), song.parts.map(({ name, pattern }) => ({ name, pattern })));

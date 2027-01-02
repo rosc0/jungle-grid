@@ -1,4 +1,4 @@
-import { MAX_ENTRIES, MAX_PARTS, MAX_TIMES, MAX_TRACKS } from '../constants/limits.ts';
+import { MAX_ENTRIES, MAX_PARTS, MAX_TIMES } from '../constants/limits.ts';
 import { createPattern } from '../constants/presets.ts';
 import type { Part, Pattern, Song, SongEntry } from '../types/sequencer.ts';
 import { isEqual } from './isEqual.ts';
@@ -58,35 +58,9 @@ export const matchKit = (pattern: Pattern, source: Pattern, copiedFrom?: string)
   };
 };
 
-/** Load a beat's notes into a song without changing the kit the other parts use. */
-const borrowNotes = (pattern: Pattern, beat: Pattern): Pattern => {
-  const own = new Set(pattern.tracks.map(({ id }) => id));
-  const missing = beat.tracks.filter(
-    (track) => !own.has(track.id) && track.steps.some((kind) => kind !== 'off')
-  );
-  return {
-    ...pattern,
-    length: beat.length,
-    tracks: [
-      ...pattern.tracks.map((track) => ({
-        ...track,
-        steps: beat.tracks.find(({ id }) => id === track.id)?.steps ?? emptySteps(),
-      })),
-      ...missing,
-    ].slice(0, MAX_TRACKS),
-    bass: { ...pattern.bass, steps: beat.bass.steps },
-    keys: { ...pattern.keys, steps: beat.keys.steps },
-    beatId: beat.beatId,
-  };
-};
-
 const editPattern = (song: Song, action: PatternAction): Song => {
   const { pattern, id: activeId } = activePart(song);
-  const isShared = song.parts.length > 1;
-  const next =
-    action.type === 'load' && isShared
-      ? borrowNotes(pattern, action.pattern)
-      : patternReducer(pattern, action);
+  const next = patternReducer(pattern, action);
   if (next === pattern) return song;
   const copiedFrom = action.type === 'duplicateTrack' ? action.trackId : undefined;
   return {
@@ -98,12 +72,11 @@ const editPattern = (song: Song, action: PatternAction): Song => {
   };
 };
 
-/** Whether the part on screen has moved on from its starter beat, so loading it again would matter. */
+/** Whether loading the same starter beat again would change anything. */
 export const isBeatEdited = (song: Song): boolean => {
   const { pattern } = activePart(song);
   if (pattern.beatId === null) return false;
-  const fresh = editPattern(song, { type: 'load', pattern: createPattern(pattern.beatId) });
-  return !isEqual(activePart(fresh).pattern, pattern);
+  return song.parts.length > 1 || !isEqual(createPattern(pattern.beatId), pattern);
 };
 
 const nextName = (parts: Part[]) => {
@@ -121,6 +94,10 @@ export const songReducer = (song: Song, action: SongAction): Song => {
   const active = activePart(song);
 
   switch (action.type) {
+    // A new beat starts clean, without parts left over from the last one.
+    case 'load':
+      return createSong(action.pattern);
+
     case 'selectPart':
       return { ...song, activeId: action.partId };
 
