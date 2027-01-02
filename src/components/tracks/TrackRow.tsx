@@ -1,5 +1,3 @@
-'use client';
-
 import { memo, useId, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { LEVEL_RANGE, PITCH_RANGE } from '../../constants/limits';

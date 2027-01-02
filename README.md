@@ -29,25 +29,30 @@ You need Node.js 22.18 or newer.
 ```bash
 npm install
 npm run dev        # http://localhost:3000
-npm test           # pattern, timing and MIDI tests
+npm test           # pattern, saving, timing and MIDI tests
+npm run lint
 npm run typecheck
-npm run build      # static site in out/
-npm start          # serve out/ locally
+npm run build      # type check, then build the static site into dist/
+npm start          # serve dist/ locally, also on port 3000
 ```
 
 ## Deploying
 
-Every push to `master` is tested, built and published to GitHub Pages by `.github/workflows/deploy.yml`. Pull requests are tested and built but not published.
+Every push to `master` is tested, linted, built and published to GitHub Pages by `.github/workflows/deploy.yml`. Pull requests get the same checks but are not published.
+
+The build uses relative addresses, so it works at `/jungle-grid/` with nothing to configure.
 
 To set it up once, go to **Settings > Pages** in the repository and set **Source** to **GitHub Actions**.
 
 ## How it's built
 
-Next.js (static export), React, TypeScript, CSS modules and the Web Audio API. There are no other runtime dependencies.
+Vite, React, TypeScript, CSS modules and the Web Audio API. The only other runtime dependency is the DM Sans font, which is bundled with the site.
 
 ```
+index.html        Page shell: title, icon and theme colour
 src/
-├── app/          Page shell and design tokens (globals.css)
+├── main.tsx      Starts the app
+├── globals.css   Design tokens and base styles
 ├── audio/        DrumEngine: schedules and plays sounds. Knows nothing about React.
 ├── components/
 │   ├── controls/ Play, brushes, tempo and pattern actions

@@ -1,5 +1,3 @@
-'use client';
-
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { DrumEngine } from '../audio/DrumEngine';
 import type { Pattern } from '../types/sequencer';
@@ -20,6 +18,8 @@ export const useDrumEngine = (pattern: Pattern) => {
 
   const soundsInUse = pattern.tracks.map((track) => track.sampleId).join();
 
+  // The engine isn't React state. It reads these on each step, so edits never restart the loop.
+  /* eslint-disable react-hooks/immutability */
   useEffect(() => {
     engine.pattern = pattern;
   }, [engine, pattern]);
@@ -27,6 +27,7 @@ export const useDrumEngine = (pattern: Pattern) => {
   useEffect(() => {
     engine.metronome = metronome;
   }, [engine, metronome]);
+  /* eslint-enable react-hooks/immutability */
 
   useEffect(() => {
     engine.loadSounds().then((failed) => {

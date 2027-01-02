@@ -12,7 +12,7 @@ const START_DELAY_SECONDS = 0.06;
 /** A tiny fade when one hit cuts off another, so it doesn't click. */
 const CUT_SECONDS = 0.004;
 
-const SOUNDS_URL = `${process.env.NEXT_PUBLIC_BASE_PATH ?? ''}/sounds/`;
+const SOUNDS_URL = `${import.meta.env.BASE_URL}sounds/`;
 
 /** Sent when a step is actually heard, not when it's queued. */
 export interface StepEvent {

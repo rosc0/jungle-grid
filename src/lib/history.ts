@@ -15,8 +15,6 @@ export interface History {
 export type HistoryAction =
   | { type: 'undo' }
   | { type: 'redo' }
-  /** Swap in a pattern without an undo step, e.g. when restoring a saved one */
-  | { type: 'restore'; pattern: Pattern }
   /** Edits that share a gesture (one drag, one knob turn) undo together */
   | { type: 'edit'; action: PatternAction; gesture?: string };
 
@@ -37,9 +35,6 @@ export const historyReducer = (history: History, action: HistoryAction): History
     case 'redo':
       if (future.length === 0) return history;
       return { past: [...past, present], present: future[0], future: future.slice(1) };
-
-    case 'restore':
-      return createHistory(action.pattern);
 
     case 'edit': {
       const next = patternReducer(present, action.action);

@@ -1,5 +1,3 @@
-'use client';
-
 import { memo } from 'react';
 import type { CSSProperties } from 'react';
 import { STEPS_PER_BAR, STEPS_PER_BEAT } from '../../constants/limits';

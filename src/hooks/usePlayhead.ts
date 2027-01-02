@@ -1,5 +1,3 @@
-'use client';
-
 import { useEffect } from 'react';
 import type { RefObject } from 'react';
 import type { DrumEngine } from '../audio/DrumEngine';

@@ -9,12 +9,15 @@ const KINDS: StepKind[] = ['off', 'hit', 'ghost', 'roll'];
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null;
 
+// Not Object.hasOwn: older browsers lack it, and the error would discard the saved pattern.
+const hasSample = (id: string) => Object.prototype.hasOwnProperty.call(SAMPLES, id);
+
 const toNumber = (value: unknown, min: number, max: number, fallback: number) =>
   typeof value === 'number' && Number.isFinite(value) ? clamp(value, min, max) : fallback;
 
 const parseTrack = (data: unknown): Track | null => {
   if (!isRecord(data) || typeof data.id !== 'string') return null;
-  if (typeof data.sampleId !== 'string' || !Object.hasOwn(SAMPLES, data.sampleId)) return null;
+  if (typeof data.sampleId !== 'string' || !hasSample(data.sampleId)) return null;
   const steps = Array.isArray(data.steps) ? data.steps : [];
   return {
     id: data.id,
@@ -51,12 +54,12 @@ export const parsePattern = (json: string): Pattern | null => {
   }
 };
 
-// Storage can be full or blocked (private browsing). The app works without it.
-
 export const savePattern = (pattern: Pattern) => {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(pattern));
-  } catch {}
+  } catch {
+    // Storage can be full or blocked (private browsing). The app works without it.
+  }
 };
 
 export const loadPattern = (): Pattern | null => {
