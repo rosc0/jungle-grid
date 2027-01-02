@@ -11,10 +11,21 @@ interface BarTabsProps {
   bar: number;
   onBarChange: (bar: number) => void;
   onRepeat: () => void;
+  canFill: boolean;
+  onFill: () => void;
 }
 
 /** Choose which bar the grid shows. The bar that's playing gets a marker. */
-const BarTabs = ({ engine, isPlaying, length, bar, onBarChange, onRepeat }: BarTabsProps) => {
+const BarTabs = ({
+  engine,
+  isPlaying,
+  length,
+  bar,
+  onBarChange,
+  onRepeat,
+  canFill,
+  onFill,
+}: BarTabsProps) => {
   const tabs = useRef<HTMLDivElement>(null);
   const barCount = Math.ceil(length / STEPS_PER_BAR);
 
@@ -42,6 +53,14 @@ const BarTabs = ({ engine, isPlaying, length, bar, onBarChange, onRepeat }: BarT
           </Button>
         ))}
       </div>
+      <Button
+        className={styles.fill}
+        disabled={!canFill}
+        title='End this bar with a drum fill. Press again for a different one.'
+        onClick={onFill}
+      >
+        Fill
+      </Button>
       <Button
         disabled={length * 2 > MAX_STEPS}
         title='Double the length and copy these steps into the new half'

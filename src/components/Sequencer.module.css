@@ -32,6 +32,21 @@
   border-left: 6px solid var(--hibiscus);
 }
 
+.notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 8px 8px 16px;
+  background: var(--forest-900);
+  border-left: 6px solid var(--mango);
+}
+
+.notice p {
+  flex: 1 1 280px;
+  margin: 0;
+}
+
 @media (max-width: 760px) {
   .main {
     gap: 14px;

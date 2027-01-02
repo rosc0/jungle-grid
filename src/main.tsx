@@ -13,3 +13,10 @@ createRoot(document.getElementById('root')!).render(
     </ErrorBoundary>
   </StrictMode>
 );
+
+// Not in development, where it would serve old files while you edit.
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  navigator.serviceWorker
+    .register('./sw.js')
+    .catch((error) => console.warn('Offline use is unavailable:', error));
+}

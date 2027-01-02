@@ -19,4 +19,5 @@ export default defineConfig([
     ],
     languageOptions: { globals: globals.browser },
   },
+  { files: ['pwa/sw.js'], languageOptions: { globals: globals.serviceworker } },
 ]);

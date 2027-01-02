@@ -25,6 +25,8 @@ export interface Pattern {
   bpm: number;
   /** 0-100, where 100 is a full triplet feel */
   swing: number;
+  /** Play slightly late and uneven, like a person would */
+  humanise: boolean;
   /** How many steps play before looping */
   length: number;
   tracks: Track[];

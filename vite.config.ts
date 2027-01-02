@@ -1,8 +1,9 @@
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
+import { offline } from './pwa/plugin.ts';
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), offline()],
   /**
    * Relative addresses, so the same build works at /jungle-grid/ on GitHub Pages and at
    * the root of a local server.

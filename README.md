@@ -9,10 +9,18 @@ A jungle and drum & bass step sequencer that runs in your browser. Press Play an
 - **Load a beat** to start from a chopped break, two-step roller, half-time or snare rush.
 - **Set the length** from 4 to 64 steps. The grid shows one bar (16 steps) at a time. Shortening a pattern hides steps without deleting them.
 - **Repeat ×2** doubles the pattern and copies it into the new half, ready for a variation.
+- **Fill** ends the bar on screen with a drum fill. Press it again for a different one.
+- **Humanise** plays each hit slightly late and uneven, a bit differently every time round.
 - **Shape each track** with mute, solo, pitch and level. Open its settings to change the sound (there are 28), name or colour, or to duplicate or delete it.
-- **Export MIDI** to carry on in a DAW. Swing, ghosts and rolls are included, and muted tracks are left out.
+- **Export MIDI** to carry on in a DAW. Swing, ghosts, rolls and humanising are included, and muted tracks are left out.
+
+- **Share link** puts the whole beat in a web address. Nothing is uploaded. Opening someone's link never replaces your own beat unless you say so.
 
 Your pattern saves itself in the browser, and every edit can be undone.
+
+## Playing offline
+
+After one visit the whole app works without a connection, sounds included. To install it, press **Install app** where your browser offers it. On iPhone or iPad, use Safari's **Share > Add to Home Screen**. The installed iPhone app keeps its own saved beat, so bring one across with a share link.
 
 | Key | Action |
 | --- | --- |
@@ -61,12 +69,14 @@ src/
 │   └── ui/       Button, Knob, NumberField, Icon
 ├── constants/    Sounds, starter beats and limits
 ├── hooks/        Connect the pattern and audio engine to React
-├── lib/          Pure logic: pattern edits, undo, timing, MIDI and saving
+├── lib/          Pure logic: pattern edits, undo, timing, MIDI, saving and share links
 └── types/
+pwa/              Service worker for offline use, and the plugin that builds it
 tests/            Run with Node's built-in test runner
 ```
 
 Files in `lib/` and `constants/` import each other with `.ts` extensions so that Node can run them in tests without a build step.
 
 **To add a sound**, put a WAV in `public/sounds` and add a line to `constants/samples.ts`.
+**To add a fill**, add an entry to `constants/fills.ts`.
 **To add a starter beat**, add an entry to `constants/presets.ts`, where `x` is a hit, `o` a ghost, `r` a roll and `.` is off.
