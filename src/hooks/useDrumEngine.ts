@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { DrumEngine } from '../audio/DrumEngine';
-import type { Pattern } from '../types/sequencer';
+import type { Section } from '../lib/song';
 
 const describeFailure = (failed: string[]) =>
   failed.length > 0
@@ -8,21 +8,21 @@ const describeFailure = (failed: string[]) =>
     : null;
 
 /** Connects the audio engine to React state. */
-export const useDrumEngine = (pattern: Pattern) => {
-  const [engine] = useState(() => new DrumEngine(pattern));
+export const useDrumEngine = (sections: Section[]) => {
+  const [engine] = useState(() => new DrumEngine(sections));
   const [isPlaying, setIsPlaying] = useState(false);
   const [metronome, setMetronome] = useState(false);
   const [error, setError] = useState<string | null>(null);
   /** What was last asked for, in case Stop is pressed while sounds are still loading */
   const wantsToPlay = useRef(false);
 
-  const soundsInUse = pattern.tracks.map((track) => track.sampleId).join();
+  const soundsInUse = sections[0].pattern.tracks.map((track) => track.sampleId).join();
 
   // The engine isn't React state. It reads these on each step, so edits never restart the loop.
   /* eslint-disable react-hooks/immutability */
   useEffect(() => {
-    engine.pattern = pattern;
-  }, [engine, pattern]);
+    engine.sections = sections;
+  }, [engine, sections]);
 
   useEffect(() => {
     engine.metronome = metronome;

@@ -1,22 +1,23 @@
 import { useCallback, useEffect, useReducer, useState } from 'react';
 import { createPattern } from '../constants/presets';
 import { createHistory, historyReducer } from '../lib/history';
-import type { PatternAction } from '../lib/pattern';
 import { fromShareHash, isShareHash, toShareHash } from '../lib/shareLink';
-import { loadPattern, savePattern } from '../lib/storage';
+import { createSong } from '../lib/song';
+import type { SongAction } from '../lib/song';
+import { loadSong, saveSong } from '../lib/storage';
 
 const SAVE_DELAY_MS = 300;
 
 /** Pass a gesture ID to make a run of edits (like one drag) undo together. */
-export type EditPattern = (action: PatternAction, gesture?: string) => void;
+export type EditSong = (action: SongAction, gesture?: string) => void;
 
 /** What to open: a shared beat if the address has one, otherwise the saved one. */
 const chooseStart = () => {
   const { hash } = window.location;
-  const own = loadPattern();
+  const own = loadSong();
   const shared = isShareHash(hash) ? fromShareHash(hash) : null;
   return {
-    pattern: shared ?? own ?? createPattern(),
+    song: shared ?? own ?? createSong(createPattern()),
     /** Opening a link must never replace a beat you've already made */
     isVisiting: shared !== null && own !== null && toShareHash(own) !== toShareHash(shared),
     isLinkDamaged: isShareHash(hash) && shared === null,
@@ -27,16 +28,16 @@ const chooseStart = () => {
 const clearHash = () =>
   window.history.replaceState(null, '', window.location.pathname + window.location.search);
 
-/** The pattern being edited, with undo, redo and autosave. */
-export const usePattern = () => {
+/** The song being edited, with undo, redo and autosave. */
+export const useSong = () => {
   const [start] = useState(chooseStart);
-  const [history, dispatch] = useReducer(historyReducer, start.pattern, createHistory);
+  const [history, dispatch] = useReducer(historyReducer, start.song, createHistory);
   const [isVisiting, setIsVisiting] = useState(start.isVisiting);
 
-  const pattern = history.present;
+  const song = history.present;
   useEffect(() => {
     if (isVisiting) return;
-    const save = () => savePattern(pattern);
+    const save = () => saveSong(song);
     const timer = setTimeout(save, SAVE_DELAY_MS);
     // Don't lose the last edit if the page closes before the timer fires.
     window.addEventListener('pagehide', save);
@@ -44,7 +45,7 @@ export const usePattern = () => {
       clearTimeout(timer);
       window.removeEventListener('pagehide', save);
     };
-  }, [pattern, isVisiting]);
+  }, [song, isVisiting]);
 
   useEffect(() => {
     if (!isVisiting && isShareHash(window.location.hash)) clearHash();
@@ -59,15 +60,17 @@ export const usePattern = () => {
     return () => window.removeEventListener('hashchange', openLink);
   }, []);
 
-  const edit: EditPattern = useCallback((action, gesture) => {
+  const edit: EditSong = useCallback((action, gesture) => {
     dispatch({ type: 'edit', action, gesture });
   }, []);
+  const selectPart = useCallback((partId: string) => dispatch({ type: 'select', partId }), []);
   const undo = useCallback(() => dispatch({ type: 'undo' }), []);
   const redo = useCallback(() => dispatch({ type: 'redo' }), []);
 
   return {
-    pattern,
+    song,
     edit,
+    selectPart,
     undo,
     redo,
     canUndo: history.past.length > 0,

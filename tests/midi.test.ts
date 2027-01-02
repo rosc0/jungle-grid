@@ -1,10 +1,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createPattern } from '../src/constants/presets.ts';
-import { PPQ, patternToMidi } from '../src/lib/midi.ts';
+import { createBass, parseBassLine } from '../src/lib/bass.ts';
+import { PPQ, patternsToMidi } from '../src/lib/midi.ts';
 import { patternReducer } from '../src/lib/pattern.ts';
+import type { Pattern } from '../src/types/sequencer.ts';
 
 /** A small MIDI reader, so the tests check the file and not the code that wrote it. */
+const patternToMidi = (pattern: Pattern) => patternsToMidi([pattern]);
+
 const readMidi = (bytes: number[]) => {
   let at = 0;
   const int = (size: number) => {
@@ -29,7 +33,7 @@ const readMidi = (bytes: number[]) => {
   const tracks = Array.from({ length: trackCount }, () => {
     assert.equal(int(4), 0x4d54726b); // "MTrk"
     const end = int(4) + at;
-    const track = { name: '', endTick: 0, notes: [] as { tick: number; note: number; velocity: number }[] };
+    const track = { name: '', endTick: 0, notes: [] as { tick: number; note: number; velocity: number }[], ends: [] as { tick: number; note: number }[] };
     let tick = 0;
     while (at < end) {
       tick += varInt();
@@ -44,8 +48,11 @@ const readMidi = (bytes: number[]) => {
         if (type === 0x2f) track.endTick = tick;
       } else {
         const [note, velocity] = [bytes[at++], bytes[at++]];
-        if (status === 0x99) track.notes.push({ tick, note, velocity });
-        else assert.equal(status, 0x89);
+        if (status === 0x99 || status === 0x90) track.notes.push({ tick, note, velocity });
+        else {
+          assert.ok(status === 0x89 || status === 0x80);
+          if (status === 0x80) track.ends.push({ tick, note });
+        }
       }
     }
     assert.equal(at, end);
@@ -90,4 +97,24 @@ test('a humanised clip has loose timing but still loops cleanly', () => {
   const loose = readMidi(patternToMidi(pattern));
   assert.notDeepEqual(loose.tracks[1].notes, straight.tracks[1].notes);
   for (const track of loose.tracks) assert.equal(track.endTick, 8 * PPQ);
+});
+
+test('bass notes last as long as they are held, and slides overlap', () => {
+  const pattern = createPattern('empty');
+  pattern.bass = createBass(parseBassLine('F1 - - . C2 - ~D2 -'));
+  const bass = readMidi(patternToMidi(pattern)).tracks.at(-1)!;
+  const step = PPQ / 4;
+  assert.equal(bass.name, 'Bass');
+  assert.deepEqual(bass.notes.map(({ tick, note }) => [tick / step, note]), [[0, 29], [4, 36], [6, 38]]);
+  assert.deepEqual(bass.ends, [
+    { tick: 3 * step, note: 29 },
+    { tick: 6 * step + 10, note: 36 },
+    { tick: 8 * step, note: 38 },
+  ]);
+});
+
+test('a song exports its parts one after another', () => {
+  const midi = readMidi(patternsToMidi([createPattern('twoStep'), createPattern('twoStep'), createPattern('empty')]));
+  assert.deepEqual(midi.tracks[1].notes.map(({ tick }) => tick / PPQ), [0, 2.5, 4, 6.5]);
+  for (const track of midi.tracks) assert.equal(track.endTick, 12 * PPQ);
 });

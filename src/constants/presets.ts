@@ -1,3 +1,5 @@
+import { parseBassLine, createBass } from '../lib/bass.ts';
+import { BASS_SOUNDS } from './bass.ts';
 import { MAX_STEPS } from './limits.ts';
 import { TRACK_COLORS } from './samples.ts';
 import type { Pattern, StepKind, Track } from '../types/sequencer.ts';
@@ -26,6 +28,8 @@ interface Preset {
    * Spaces are ignored, so steps can be grouped into beats.
    */
   steps: Partial<Record<KitId, string>>;
+  /** Note names, "-" holds, "." is silent, and "~" slides into the note */
+  bass?: { line: string; sound: keyof typeof BASS_SOUNDS };
 }
 
 const SYMBOLS: Record<string, StepKind> = { x: 'hit', o: 'ghost', r: 'roll' };
@@ -65,6 +69,41 @@ export const PRESETS: Record<string, Preset> = {
       'hat-alt': '.o.o .o.o .o.o .o.r',
     },
   },
+  reeseRoller: {
+    name: 'Reese roller',
+    bpm: 174,
+    swing: 0,
+    length: 32,
+    steps: {
+      kick: 'x... .... ..x. ....  x... .... ..x. ..o.',
+      snare: '.... x... .... x...  .... x... .... x...',
+      ghost: '...o ..o. .... ..o.  ...o ..o. .o.. ....',
+      hat: 'x.x. x.x. x.x. x.x.  x.x. x.x. x.x. x.x.',
+      'hat-alt': '.o.o .o.o .o.o .o.r  .o.o .o.o .o.o ....',
+    },
+    bass: {
+      sound: 'reese',
+      line: `F1 - - - - - . . F1 - ~G#1 - - - ~G1 -
+             F1 - - - - - . . C1 - - - ~D#1 - - .`,
+    },
+  },
+  neuroStepper: {
+    name: 'Neuro stepper',
+    bpm: 172,
+    swing: 0,
+    length: 32,
+    steps: {
+      kick: 'x... .... .... ..x.  ..x. .... ..x. ....',
+      snare: '.... x... .... x...  .... x... .... x..o',
+      hat: 'x.o. x.o. x.o. x.o.  x.o. x.o. x.r. x.o.',
+      crash: 'x... .... .... ....  .... .... .... ....',
+    },
+    bass: {
+      sound: 'neuro',
+      line: `F1 - . F1 . . F2 . F1 - - ~G#1 . F1 . .
+             F1 - . D#1 - . F1 . C1 - ~C2 - . F1 ~F2 .`,
+    },
+  },
   halfTime: {
     name: 'Half-time',
     bpm: 170,
@@ -100,7 +139,7 @@ export const DEFAULT_PRESET = 'breakbeat';
 
 /** Build a fresh pattern from a preset. */
 export const createPattern = (presetId: string = DEFAULT_PRESET): Pattern => {
-  const { bpm, swing, length, steps } = PRESETS[presetId] ?? PRESETS[DEFAULT_PRESET];
+  const { bpm, swing, length, steps, bass } = PRESETS[presetId] ?? PRESETS[DEFAULT_PRESET];
   const tracks: Track[] = KIT.map((track, i) => ({
     ...track,
     steps: parseSteps(steps[track.id]),
@@ -110,5 +149,12 @@ export const createPattern = (presetId: string = DEFAULT_PRESET): Pattern => {
     soloed: false,
     color: TRACK_COLORS[i],
   }));
-  return { bpm, swing, humanise: false, length, tracks };
+  return {
+    bpm,
+    swing,
+    humanise: false,
+    length,
+    tracks,
+    bass: createBass(parseBassLine(bass?.line), bass && BASS_SOUNDS[bass.sound].sound),
+  };
 };

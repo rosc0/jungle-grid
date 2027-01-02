@@ -1,9 +1,12 @@
 import { STEPS_PER_BAR, STEPS_PER_BEAT } from '../constants/limits';
 import { METRONOME_FILE, SAMPLES } from '../constants/samples';
 import type { SampleFamily } from '../constants/samples';
-import { audibleTracks } from '../lib/pattern';
+import { isNote } from '../lib/bass';
+import { audibleTracks, isBassAudible } from '../lib/pattern';
+import type { Section } from '../lib/song';
 import { NO_FEEL, STEP_HITS, humanFeel, secondsPerStep, swingOffset } from '../lib/timing';
-import type { Pattern, Track } from '../types/sequencer';
+import type { BassNote, Pattern, Track } from '../types/sequencer';
+import { ReeseBass } from './ReeseBass';
 import { startTicker } from './ticker';
 
 /** How far ahead notes are queued. Long enough to ride out a busy main thread. */
@@ -11,6 +14,7 @@ const LOOKAHEAD_SECONDS = 0.12;
 const START_DELAY_SECONDS = 0.06;
 /** A tiny fade when one hit cuts off another, so it doesn't click. */
 const CUT_SECONDS = 0.004;
+const BASS_PREVIEW_SECONDS = 0.45;
 
 const SOUNDS_URL = `${import.meta.env.BASE_URL}sounds/`;
 
@@ -18,6 +22,11 @@ const SOUNDS_URL = `${import.meta.env.BASE_URL}sounds/`;
 export interface StepEvent {
   step: number;
   families: SampleFamily[];
+  /** Which part of the song this step belongs to */
+  partId: string;
+  /** Where that part is in the sections being played */
+  section: number;
+  hasBass: boolean;
 }
 
 interface Voice {
@@ -37,16 +46,17 @@ interface PlayOptions {
 }
 
 /**
- * Plays a pattern with the Web Audio API.
+ * Plays patterns with the Web Audio API, one section after another, then starts again.
+ * Looping a single part is just a song with one section.
  *
  * A ticker wakes up every 25ms and queues any steps due in the next 120ms on the audio
- * clock, so timing stays sample-accurate however busy the page is. The pattern is read
+ * clock, so timing stays sample-accurate however busy the page is. The sections are read
  * fresh for each step, so edits, tempo and mutes apply without restarting the loop.
  */
 export class DrumEngine {
-  pattern: Pattern;
   metronome = false;
 
+  private currentSections: Section[];
   private context: AudioContext | null = null;
   private output: AudioNode | null = null;
   private files = new Map<string, Promise<ArrayBuffer>>();
@@ -55,6 +65,11 @@ export class DrumEngine {
   private sources = new Set<AudioBufferSourceNode>();
   private listeners = new Set<(event: StepEvent) => void>();
   private queue: (StepEvent & { time: number })[] = [];
+  private bass: ReeseBass | null = null;
+  private bassPreview: ReeseBass | null = null;
+  private section = 0;
+  /** How many times the current section has played */
+  private timesPlayed = 0;
   private nextStep = 0;
   /** How many times the loop has come round, so humanised hits differ each time */
   private pass = 0;
@@ -62,8 +77,24 @@ export class DrumEngine {
   private stopTicker: (() => void) | null = null;
   private frame = 0;
 
-  constructor(pattern: Pattern) {
-    this.pattern = pattern;
+  constructor(sections: Section[]) {
+    this.currentSections = sections;
+  }
+
+  get sections() {
+    return this.currentSections;
+  }
+
+  set sections(sections: Section[]) {
+    const before = this.pattern;
+    this.currentSections = sections;
+    const { bass, bpm } = this.pattern;
+    if (before.bass.sound !== bass.sound || before.bpm !== bpm) this.bass?.setSound(bass.sound, bpm);
+  }
+
+  /** Every part shares one kit, tempo and bass sound, so any of them will do. */
+  private get pattern() {
+    return this.currentSections[0].pattern;
   }
 
   /** Start downloading the sounds a pattern needs. Safe to call before any tap. */
@@ -80,6 +111,8 @@ export class DrumEngine {
     const failed = await this.loadSounds();
     if (this.stopTicker) return failed;
 
+    this.section = 0;
+    this.timesPlayed = 0;
     this.nextStep = 0;
     this.pass = 0;
     this.nextStepTime = context.currentTime + START_DELAY_SECONDS;
@@ -97,6 +130,8 @@ export class DrumEngine {
     for (const source of this.sources) source.stop();
     this.sources.clear();
     this.voices.clear();
+    this.bass?.dispose();
+    this.bass = null;
   }
 
   /** Play a track's sound once, so you can hear it while the loop is stopped. */
@@ -105,6 +140,18 @@ export class DrumEngine {
     const { file } = SAMPLES[track.sampleId];
     await this.loadBuffer(file);
     this.playTrack(track, context.currentTime, 1);
+  }
+
+  /** Play one bass note, so you can hear it while the loop is stopped. */
+  async previewBass({ note }: BassNote) {
+    const context = await this.openContext();
+    const { bass, bpm } = this.pattern;
+    this.bassPreview?.dispose();
+    const start = context.currentTime + CUT_SECONDS;
+    const voice = new ReeseBass(context, this.output!, bass.sound, bpm, start);
+    voice.play(note, start, false, `preview-${start}`);
+    voice.dispose(start + BASS_PREVIEW_SECONDS);
+    this.bassPreview = voice;
   }
 
   /** Load any sounds the current pattern uses that aren't ready yet. */
@@ -185,22 +232,34 @@ export class DrumEngine {
     if (this.nextStepTime < now - 0.25) this.nextStepTime = now + START_DELAY_SECONDS;
 
     while (this.nextStepTime < now + LOOKAHEAD_SECONDS) {
-      const { bpm, length } = this.pattern;
-      if (this.nextStep >= length) this.nextStep = 0;
-      this.playStep(this.nextStep, this.nextStepTime);
-      this.nextStepTime += secondsPerStep(bpm);
-      this.nextStep = (this.nextStep + 1) % length;
-      if (this.nextStep === 0) this.pass++;
+      // Sections can be removed, and parts shortened, while they play.
+      if (this.section >= this.sections.length) this.section = 0;
+      const { pattern } = this.sections[this.section];
+      if (this.nextStep >= pattern.length) this.nextStep = 0;
+      this.playStep(this.section, this.nextStep, this.nextStepTime);
+      this.nextStepTime += secondsPerStep(pattern.bpm);
+      this.nextStep++;
+      if (this.nextStep >= pattern.length) this.startNextPass();
     }
   }
 
-  private playStep(step: number, gridTime: number) {
-    const { bpm, swing, humanise, tracks } = this.pattern;
+  private startNextPass() {
+    this.nextStep = 0;
+    this.pass++;
+    this.timesPlayed++;
+    if (this.timesPlayed < this.sections[this.section].times) return;
+    this.timesPlayed = 0;
+    this.section = (this.section + 1) % this.sections.length;
+  }
+
+  private playStep(section: number, step: number, gridTime: number) {
+    const { partId, pattern } = this.sections[section];
+    const { bpm, swing, humanise } = pattern;
     const stepSeconds = secondsPerStep(bpm);
     const time = gridTime + swingOffset(step, swing) * stepSeconds;
     const families: SampleFamily[] = [];
 
-    for (const track of audibleTracks(tracks)) {
+    for (const track of audibleTracks(pattern)) {
       const kind = track.steps[step];
       if (kind === 'off') continue;
       families.push(SAMPLES[track.sampleId].family);
@@ -209,6 +268,9 @@ export class DrumEngine {
         this.playTrack(track, time + feel.delay + offset * stepSeconds, velocity * feel.velocity);
       }
     }
+
+    this.playBass(pattern, step, time);
+    if (families.includes('kick')) this.bass?.duck(time);
 
     if (this.metronome && step % STEPS_PER_BEAT === 0) {
       this.playSound({
@@ -220,7 +282,20 @@ export class DrumEngine {
       });
     }
 
-    this.queue.push({ step, time, families });
+    const hasBass = isBassAudible(pattern) && pattern.bass.steps[step] !== 'off';
+    this.queue.push({ step, time, families, partId, section, hasBass });
+  }
+
+  private playBass(pattern: Pattern, step: number, time: number) {
+    const { bass, bpm } = pattern;
+    const current = isBassAudible(pattern) ? bass.steps[step] : 'off';
+    if (current === 'off') {
+      this.bass?.release(time);
+    } else if (isNote(current)) {
+      // Made when first needed, so beats without bass cost nothing extra.
+      this.bass ??= new ReeseBass(this.context!, this.output!, bass.sound, bpm, time);
+      this.bass.play(current.note, time, current.slide, `${this.pass}-${step}`);
+    }
   }
 
   private playTrack(track: Track, time: number, velocity: number) {
@@ -267,8 +342,8 @@ export class DrumEngine {
     if (!this.context || !this.stopTicker) return;
     const heardTime = this.context.currentTime - (this.context.outputLatency || 0);
     while (this.queue.length > 0 && this.queue[0].time <= heardTime) {
-      const { step, families } = this.queue.shift()!;
-      for (const listener of this.listeners) listener({ step, families });
+      const event = this.queue.shift()!;
+      for (const listener of this.listeners) listener(event);
     }
     this.frame = requestAnimationFrame(this.emitHeardSteps);
   };

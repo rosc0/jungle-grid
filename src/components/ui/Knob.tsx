@@ -16,12 +16,28 @@ interface KnobProps {
   min: number;
   max: number;
   unit: string;
+  /** What the knob does, shown on hover */
+  hint?: string;
+  /** Where a double-click takes it */
+  resetValue?: number;
+  format?: (value: number) => string;
   /** Edits from the same drag share a gesture, so they undo together */
   onChange: (value: number, gesture?: string) => void;
 }
 
-/** Drag up or down to turn, double-click to reset to zero, or use the arrow keys. */
-const Knob = ({ label, accessibleLabel, value, min, max, unit, onChange }: KnobProps) => {
+/** Drag up or down to turn, double-click to reset, or use the arrow keys. */
+const Knob = ({
+  label,
+  accessibleLabel,
+  value,
+  min,
+  max,
+  unit,
+  hint,
+  resetValue = 0,
+  format,
+  onChange,
+}: KnobProps) => {
   const drag = useRef<{ startY: number; startValue: number; gesture: string } | null>(null);
 
   const set = (next: number, gesture?: string) => {
@@ -56,7 +72,8 @@ const Knob = ({ label, accessibleLabel, value, min, max, unit, onChange }: KnobP
     set(value + step);
   };
 
-  const text = `${value > 0 ? '+' : ''}${value}`;
+  // A plus sign only means something when the knob can also go below zero.
+  const text = format?.(value) ?? `${value > 0 && min < 0 ? '+' : ''}${value}`;
   const turn = ((value - min) / (max - min) - 0.5) * SWEEP_DEGREES;
 
   return (
@@ -69,13 +86,13 @@ const Knob = ({ label, accessibleLabel, value, min, max, unit, onChange }: KnobP
         aria-valuemin={min}
         aria-valuemax={max}
         aria-valuenow={value}
-        aria-valuetext={`${text} ${unit}`}
-        title='Drag up or down. Double-click to reset.'
+        aria-valuetext={`${text} ${unit}`.trim()}
+        title={`${hint ? `${hint}. ` : ''}Drag up or down. Double-click to reset.`}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={endDrag}
         onPointerCancel={endDrag}
-        onDoubleClick={() => set(0)}
+        onDoubleClick={() => set(resetValue)}
         onKeyDown={handleKeyDown}
       >
         <span className={styles.pointer} style={{ transform: `rotate(${turn}deg)` }} />

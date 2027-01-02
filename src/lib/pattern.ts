@@ -3,11 +3,18 @@ import { LEVEL_RANGE, MAX_BPM, MAX_STEPS, MAX_TRACKS, MIN_BPM, MIN_STEPS, PITCH_
 import { parseSteps } from '../constants/presets.ts';
 import { SAMPLES, TRACK_COLORS } from '../constants/samples.ts';
 import type { SampleFamily } from '../constants/samples.ts';
-import type { Pattern, StepKind, Track } from '../types/sequencer.ts';
+import type { BassNote, BassSound, Pattern, StepKind, Track } from '../types/sequencer.ts';
+import { emptyBassSteps, paintBass } from './bass.ts';
 
 /** Every edit that can be made to a pattern. All of them can be undone. */
 export type PatternAction =
   | { type: 'paint'; trackId: string; from: number; to: number; kind: StepKind }
+  /** One note from start to end. Null rubs out. */
+  | { type: 'paintBass'; start: number; end: number; note: BassNote | null }
+  | { type: 'retuneBass'; step: number; note: BassNote }
+  | { type: 'updateBass'; patch: Partial<BassSound> }
+  | { type: 'toggleBassMute' }
+  | { type: 'toggleBassSolo' }
   | { type: 'updateTrack'; trackId: string; patch: Partial<Omit<Track, 'id' | 'steps'>> }
   | { type: 'toggleMute'; trackId: string }
   | { type: 'toggleSolo'; trackId: string }
@@ -27,10 +34,15 @@ export const clamp = (value: number, min: number, max: number) =>
 export const emptySteps = (): StepKind[] => Array<StepKind>(MAX_STEPS).fill('off');
 
 /** Mute always wins. If anything is soloed, only soloed tracks play. */
-export const audibleTracks = (tracks: Track[]): Track[] => {
-  const anySolo = tracks.some((track) => track.soloed);
-  return tracks.filter((track) => !track.muted && (!anySolo || track.soloed));
+const audibility = ({ tracks, bass }: Pattern) => {
+  const anySolo = bass.soloed || tracks.some((track) => track.soloed);
+  return (row: { muted: boolean; soloed: boolean }) => !row.muted && (!anySolo || row.soloed);
 };
+
+export const audibleTracks = (pattern: Pattern): Track[] =>
+  pattern.tracks.filter(audibility(pattern));
+
+export const isBassAudible = (pattern: Pattern) => audibility(pattern)(pattern.bass);
 
 const tracksInFamily = (pattern: Pattern, family: SampleFamily) =>
   pattern.tracks.filter((track) => SAMPLES[track.sampleId].family === family);
@@ -52,6 +64,33 @@ export const patternReducer = (pattern: Pattern, action: PatternAction): Pattern
         ...track,
         steps: track.steps.map((kind, i) => (i >= from && i <= to ? action.kind : kind)),
       }));
+    }
+
+    case 'paintBass': {
+      const steps = paintBass(pattern.bass.steps, action.start, action.end, action.note);
+      return { ...pattern, bass: { ...pattern.bass, steps } };
+    }
+
+    // Changes the pitch and keeps the length.
+    case 'retuneBass': {
+      const steps = pattern.bass.steps.map((step, i) => (i === action.step ? action.note : step));
+      return { ...pattern, bass: { ...pattern.bass, steps } };
+    }
+
+    case 'updateBass':
+      return {
+        ...pattern,
+        bass: { ...pattern.bass, sound: { ...pattern.bass.sound, ...action.patch } },
+      };
+
+    case 'toggleBassMute': {
+      const { muted, soloed } = pattern.bass;
+      return { ...pattern, bass: { ...pattern.bass, muted: !muted, soloed: muted && soloed } };
+    }
+
+    case 'toggleBassSolo': {
+      const { muted, soloed } = pattern.bass;
+      return { ...pattern, bass: { ...pattern.bass, soloed: !soloed, muted: soloed && muted } };
     }
 
     case 'updateTrack':
@@ -128,15 +167,13 @@ export const patternReducer = (pattern: Pattern, action: PatternAction): Pattern
     case 'repeat': {
       const { length } = pattern;
       if (length * 2 > MAX_STEPS) return pattern;
+      const copyOver = <T>(steps: T[]) =>
+        steps.map((step, i) => (i >= length && i < length * 2 ? steps[i - length] : step));
       return {
         ...pattern,
         length: length * 2,
-        tracks: pattern.tracks.map((track) => ({
-          ...track,
-          steps: track.steps.map((kind, i) =>
-            i >= length && i < length * 2 ? track.steps[i - length] : kind
-          ),
-        })),
+        tracks: pattern.tracks.map((track) => ({ ...track, steps: copyOver(track.steps) })),
+        bass: { ...pattern.bass, steps: copyOver(pattern.bass.steps) },
       };
     }
 
@@ -176,6 +213,7 @@ export const patternReducer = (pattern: Pattern, action: PatternAction): Pattern
       return {
         ...pattern,
         tracks: pattern.tracks.map((track) => ({ ...track, steps: emptySteps() })),
+        bass: { ...pattern.bass, steps: emptyBassSteps() },
       };
 
     case 'load':

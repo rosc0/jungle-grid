@@ -1,0 +1,82 @@
+/* Matches the drum grid in StepRow.module.css, so the columns line up. */
+.row {
+  display: grid;
+  grid-template-columns: repeat(16, 1fr);
+  gap: var(--px);
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.pad {
+  position: relative;
+  height: 48px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: var(--forest-700);
+  clip-path: var(--notched);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.pad[data-beat='odd'] {
+  background: var(--forest-600);
+}
+
+.unused {
+  height: 48px;
+  background: var(--forest-900);
+  opacity: 0.35;
+}
+
+.pad[data-kind='note'],
+.pad[data-kind='hold'] {
+  background: var(--color);
+  box-shadow: inset 0 calc(var(--px) * -2) rgb(10 38 32 / 0.25);
+  color: var(--ink);
+}
+
+/* Square off and close the gap, so a long note looks like one bar. */
+.pad[data-kind='hold'] {
+  margin-left: calc(var(--px) * -1);
+  clip-path: none;
+}
+
+.pad[data-kind='note'][data-held='true'] {
+  clip-path: none;
+}
+
+/* A ramp up into the note. */
+.pad[data-slide='true']::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 9px;
+  background: linear-gradient(
+    to right,
+    transparent 3px,
+    rgb(10 38 32 / 0.35) 3px 6px,
+    transparent 6px
+  );
+}
+
+.pad[data-now] {
+  background: var(--forest-500);
+}
+
+.pad[data-now][data-kind='note'],
+.pad[data-now][data-kind='hold'] {
+  background: var(--moon);
+}
+
+@media (max-width: 760px) {
+  .row {
+    grid-template-columns: repeat(8, 1fr);
+  }
+
+  .pad,
+  .unused {
+    height: 40px;
+  }
+}

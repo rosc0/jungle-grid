@@ -12,7 +12,10 @@ A jungle and drum & bass step sequencer that runs in your browser. Press Play an
 - **Fill** ends the bar on screen with a drum fill. Press it again for a different one.
 - **Humanise** plays each hit slightly late and uneven, a bit differently every time round.
 - **Shape each track** with mute, solo, pitch and level. Open its settings to change the sound (there are 28), name or colour, or to duplicate or delete it.
-- **Export MIDI** to carry on in a DAW. Swing, ghosts, rolls and humanising are included, and muted tracks are left out.
+- **Play the bass:** pick a note, then tap a step for a short one or drag for a long one. Tap a note to change its pitch, or again to remove it. **Slide** glides in from the note before.
+- **Shape the bass** with Detune, Motion, Dirt, Filter, Reso, Wobble, Vary (each note comes out different), Glide, Sub and Duck (dips under the kick). Or start from one of five sounds.
+- **Build a song:** New part copies the one on screen so you can vary it. Parts share a kit, tempo and bass sound. Line them up, set how often each repeats, and press Play song.
+- **Export MIDI** to carry on in a DAW. Swing, ghosts, rolls and humanising are included, and muted tracks are left out. In song mode you get the whole song.
 
 - **Share link** puts the whole beat in a web address. Nothing is uploaded. Opening someone's link never replaces your own beat unless you say so.
 
@@ -61,10 +64,12 @@ index.html        Page shell: title, icon and theme colour
 src/
 ├── main.tsx      Starts the app
 ├── globals.css   Design tokens and base styles
-├── audio/        DrumEngine: schedules and plays sounds. Knows nothing about React.
+├── audio/        DrumEngine schedules and plays sounds, ReeseBass is the synth. No React here.
 ├── components/
+│   ├── bass/     Bass notes, note keys and knobs
 │   ├── controls/ Play, brushes, tempo and pattern actions
 │   ├── scene/    The pixel jungle
+│   ├── song/     Parts and running order
 │   ├── tracks/   Track rows, step pads and track settings
 │   └── ui/       Button, Knob, NumberField, Icon
 ├── constants/    Sounds, starter beats and limits
@@ -78,5 +83,6 @@ tests/            Run with Node's built-in test runner
 Files in `lib/` and `constants/` import each other with `.ts` extensions so that Node can run them in tests without a build step.
 
 **To add a sound**, put a WAV in `public/sounds` and add a line to `constants/samples.ts`.
+**To add a bass sound**, add an entry to `constants/bass.ts`.
 **To add a fill**, add an entry to `constants/fills.ts`.
 **To add a starter beat**, add an entry to `constants/presets.ts`, where `x` is a hit, `o` a ghost, `r` a roll and `.` is off.
