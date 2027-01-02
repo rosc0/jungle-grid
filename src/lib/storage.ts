@@ -1,9 +1,9 @@
 import { LEVEL_RANGE, MAX_BPM, MAX_ENTRIES, MAX_NAME_LENGTH, MAX_PARTS, MAX_STEPS, MAX_TIMES, MAX_TRACKS, MIN_BPM, MIN_STEPS, PITCH_RANGE } from '../constants/limits.ts';
 import { SAMPLES } from '../constants/samples.ts';
-import { createBass, toBassSound, toBassSteps } from './bass.ts';
 import { clamp } from './pattern.ts';
 import { createSong, matchKit } from './song.ts';
-import type { Bass, Part, Pattern, Song, StepKind, Track } from '../types/sequencer.ts';
+import { toBass, toKeys } from './synth.ts';
+import type { Part, Pattern, Song, StepKind, Track } from '../types/sequencer.ts';
 
 const SONG_KEY = 'jungle-grid:song:v1';
 /** Where beats were saved before there were songs. Only read, and never changed. */
@@ -40,16 +40,6 @@ const parseTrack = (data: unknown): Track | null => {
   };
 };
 
-const parseBass = (data: unknown): Bass => {
-  if (!isRecord(data)) return createBass();
-  return {
-    steps: toBassSteps(data.steps),
-    sound: toBassSound(isRecord(data.sound) ? data.sound : {}),
-    muted: data.muted === true,
-    soloed: data.soloed === true,
-  };
-};
-
 /** Check and repair untrusted data. Returns null if there is nothing usable in it. */
 export const toPattern = (data: unknown): Pattern | null => {
   if (!isRecord(data) || !Array.isArray(data.tracks)) return null;
@@ -65,7 +55,8 @@ export const toPattern = (data: unknown): Pattern | null => {
     humanise: data.humanise === true,
     length: Math.round(toNumber(data.length, MIN_STEPS, MAX_STEPS, 16)),
     tracks,
-    bass: parseBass(data.bass),
+    bass: toBass(data.bass),
+    keys: toKeys(data.keys),
   };
 };
 

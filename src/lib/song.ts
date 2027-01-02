@@ -39,7 +39,7 @@ export const songSections = ({ parts, order }: Song): Section[] =>
     return part ? [{ partId, pattern: part.pattern, times }] : [];
   });
 
-/** Give a part the same kit, tempo and bass sound as another, keeping its own notes. */
+/** Give a part the same kit, tempo and instrument sounds as another, keeping its own notes. */
 export const matchKit = (pattern: Pattern, source: Pattern, copiedFrom?: string): Pattern => {
   const stepsOf = (trackId?: string) => pattern.tracks.find(({ id }) => id === trackId)?.steps;
   return {
@@ -51,6 +51,7 @@ export const matchKit = (pattern: Pattern, source: Pattern, copiedFrom?: string)
       steps: stepsOf(track.id) ?? stepsOf(copiedFrom) ?? emptySteps(),
     })),
     bass: { ...source.bass, steps: pattern.bass.steps },
+    keys: { ...source.keys, steps: pattern.keys.steps },
   };
 };
 
@@ -71,6 +72,7 @@ const borrowNotes = (pattern: Pattern, beat: Pattern): Pattern => {
       ...missing,
     ].slice(0, MAX_TRACKS),
     bass: { ...pattern.bass, steps: beat.bass.steps },
+    keys: { ...pattern.keys, steps: beat.keys.steps },
   };
 };
 

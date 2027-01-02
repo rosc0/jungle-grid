@@ -13,6 +13,7 @@ interface BarTabsProps {
   bar: number;
   onBarChange: (bar: number) => void;
   onRepeat: () => void;
+  onRemoveBar: () => void;
   canFill: boolean;
   onFill: () => void;
 }
@@ -26,6 +27,7 @@ const BarTabs = ({
   bar,
   onBarChange,
   onRepeat,
+  onRemoveBar,
   canFill,
   onFill,
 }: BarTabsProps) => {
@@ -57,6 +59,13 @@ const BarTabs = ({
         onClick={onRepeat}
       >
         Repeat ×2
+      </Button>
+      <Button
+        disabled={barCount <= 1}
+        title='Take this bar out and close the gap'
+        onClick={onRemoveBar}
+      >
+        Remove bar
       </Button>
     </div>
   );

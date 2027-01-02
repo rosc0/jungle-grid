@@ -1,4 +1,4 @@
-import { CROC, CROC_SNAP, FROG, FROG_HOP, JAGUAR, MACAW, MACAW_FLAP, MONKEY, MONKEY_CHEER, drawSprite } from './sprites';
+import { BUTTERFLY, BUTTERFLY_CLOSED, CROC, CROC_SNAP, FROG, FROG_HOP, JAGUAR, MACAW, MACAW_FLAP, MONKEY, MONKEY_CHEER, drawSprite } from './sprites';
 
 /** How strongly each part of the scene is reacting, from 0 (still) to 1 (just hit). */
 export interface Energy {
@@ -7,12 +7,13 @@ export interface Energy {
   hat: number;
   crash: number;
   bass: number;
+  keys: number;
 }
 
 /** The animals that come and go */
-export type Visitor = 'croc' | 'monkey' | 'jaguar';
+export type Visitor = 'croc' | 'butterfly' | 'monkey' | 'jaguar';
 
-export const VISITORS: Visitor[] = ['croc', 'monkey', 'jaguar'];
+export const VISITORS: Visitor[] = ['croc', 'butterfly', 'monkey', 'jaguar'];
 
 export interface Frame {
   energy: Energy;
@@ -262,6 +263,15 @@ export const drawJungle = (
     const sprite = energy.bass > 0.4 ? CROC_SNAP : CROC;
     const y = height - Math.round(visitors.croc * (sprite.length + 2));
     drawSprite(context, sprite, Math.round(width * 0.06), y);
+  }
+
+  // Keys: the butterfly beats its wings on each note, and drifts while they ring.
+  if (visitors.butterfly > 0) {
+    const wander = visitors.butterfly * 2 - 1;
+    const x = width * 0.53 + Math.sin(time / 900) * 5 - (1 - visitors.butterfly) * 40;
+    const y = height * 0.2 + Math.sin(time / 520) * 3 * wander;
+    const isShut = energy.keys > 0.1 && energy.keys < 0.7 && Math.floor(time / 90) % 2 === 0;
+    drawSprite(context, isShut ? BUTTERFLY_CLOSED : BUTTERFLY, Math.round(x), Math.round(y));
   }
 
   // Slanted streaks. Each one falls at its own speed.

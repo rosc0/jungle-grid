@@ -47,15 +47,18 @@ test('damaged links are refused, and bad values are repaired', () => {
   assert.equal(pattern?.tracks[0].color, '#ffb02e');
 });
 
-test('a whole song survives the trip, bass included', () => {
+test('a whole song survives the trip, bass and keys included', () => {
   let song = createSong(createPattern('neuroStepper'));
-  song = songReducer(song, { type: 'updateBass', patch: { dirt: 99, rate: 6, level: -3 } });
+  song = songReducer(song, { type: 'updateSound', synth: 'bass', patch: { dirt: 99, rate: 6, level: -3 } });
+  song = songReducer(song, { type: 'updateSound', synth: 'keys', patch: { echo: 77 } });
   song = songReducer(song, { type: 'addPart', partId: 'x', entryId: 'y' });
   song = songReducer(song, { type: 'renamePart', name: 'Drop' });
   song = songReducer(song, { type: 'load', pattern: createPattern('reeseRoller') });
+  song = songReducer(song, { type: 'addPart', partId: 'z', entryId: 'w' });
+  song = songReducer(song, { type: 'load', pattern: createPattern('deepJungle') });
   song = songReducer(song, { type: 'setTimes', entryId: 'y', times: 4 });
   const copy = fromShareHash(toShareHash(song));
   assert.deepEqual(copy?.parts.map(({ name, pattern }) => ({ name, pattern })), song.parts.map(({ name, pattern }) => ({ name, pattern })));
-  assert.deepEqual(copy?.order.map(({ partId, times }) => [partId, times]), [['part-0', 1], ['part-1', 4]]);
+  assert.deepEqual(copy?.order.map(({ partId, times }) => [partId, times]), [['part-0', 1], ['part-1', 4], ['part-2', 1]]);
   assert.equal(toShareHash(copy!), toShareHash(song));
 });

@@ -204,6 +204,21 @@ export const BUTTERFLY: Sprite = [
   '..vvv....vvv..',
 ];
 
+/** Mid-flap, seen from the side. */
+export const BUTTERFLY_CLOSED: Sprite = [
+  '....K....K....',
+  '.....K..K.....',
+  '...VV.KK.VV...',
+  '...VVVKKVVV...',
+  '...VWVKKVWV...',
+  '...VVVKKVVV...',
+  '....VVKKVV....',
+  '....vvKKvv....',
+  '....vvKKvv....',
+  '....vYvvYv....',
+  '.....v..v.....',
+];
+
 export const SUN_FACE: Sprite = [
   '......S......',
   '..S...S...S..',

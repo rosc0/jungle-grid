@@ -127,3 +127,25 @@ test('humanised hits are a little late and quiet, and change each time round', (
   assert.notDeepEqual(humanFeel('kick', 0, 0), humanFeel('kick', 0, 1));
   assert.deepEqual(humanFeel('kick', 0, 1), humanFeel('kick', 0, 1));
 });
+
+test('removing a bar closes the gap and cuts off notes held across it', () => {
+  let pattern = patternReducer(createPattern('deepJungle'), {
+    type: 'paintNote',
+    synth: 'bass',
+    start: 14,
+    end: 18,
+    note: { note: 7, slide: false },
+  });
+  const before = pattern;
+  pattern = patternReducer(pattern, { type: 'removeBar', bar: 0 });
+  assert.equal(pattern.length, 48);
+  assert.equal(pattern.bass.steps.length, 64);
+  assert.deepEqual(pattern.tracks[0].steps.slice(0, 48), before.tracks[0].steps.slice(16));
+  assert.deepEqual(pattern.keys.steps.slice(0, 48), before.keys.steps.slice(16));
+  assert.deepEqual(pattern.bass.steps.slice(0, 4), ['off', 'off', 'off', 'off']);
+
+  const uneven = patternReducer(before, { type: 'updateSettings', patch: { length: 20 } });
+  assert.equal(patternReducer(uneven, { type: 'removeBar', bar: 1 }).length, 16);
+  const single = createPattern('twoStep');
+  assert.equal(patternReducer(single, { type: 'removeBar', bar: 0 }), single);
+});

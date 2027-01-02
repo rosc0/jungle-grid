@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createPattern } from '../src/constants/presets.ts';
-import { createBass, parseBassLine } from '../src/lib/bass.ts';
+import { createBass, createKeys, parseBassLine, parseKeysLine } from '../src/lib/synth.ts';
 import { PPQ, patternsToMidi } from '../src/lib/midi.ts';
 import { patternReducer } from '../src/lib/pattern.ts';
 import type { Pattern } from '../src/types/sequencer.ts';
@@ -48,10 +48,10 @@ const readMidi = (bytes: number[]) => {
         if (type === 0x2f) track.endTick = tick;
       } else {
         const [note, velocity] = [bytes[at++], bytes[at++]];
-        if (status === 0x99 || status === 0x90) track.notes.push({ tick, note, velocity });
+        if (status === 0x99 || status === 0x90 || status === 0x91) track.notes.push({ tick, note, velocity });
         else {
-          assert.ok(status === 0x89 || status === 0x80);
-          if (status === 0x80) track.ends.push({ tick, note });
+          assert.ok(status === 0x89 || status === 0x80 || status === 0x81);
+          if (status !== 0x89) track.ends.push({ tick, note });
         }
       }
     }
@@ -117,4 +117,16 @@ test('a song exports its parts one after another', () => {
   const midi = readMidi(patternsToMidi([createPattern('twoStep'), createPattern('twoStep'), createPattern('empty')]));
   assert.deepEqual(midi.tracks[1].notes.map(({ tick }) => tick / PPQ), [0, 2.5, 4, 6.5]);
   for (const track of midi.tracks) assert.equal(track.endTick, 12 * PPQ);
+});
+
+test('Rhodes chords are written out as separate notes', () => {
+  const pattern = createPattern('empty');
+  pattern.keys = createKeys(parseKeysLine('F3:min9 - C4 .'));
+  const keys = readMidi(patternToMidi(pattern)).tracks.at(-1)!;
+  const step = PPQ / 4;
+  assert.equal(keys.name, 'Rhodes');
+  // F, C, Eb, G, Ab
+  const chord = [53, 60, 63, 67, 68];
+  assert.deepEqual(keys.notes.map(({ tick, note }) => [tick / step, note]), [...chord.map((note) => [0, note]), [2, 60]]);
+  assert.deepEqual(keys.ends.map(({ tick, note }) => [tick / step, note]), [...chord.map((note) => [2, note]), [3, 60]]);
 });

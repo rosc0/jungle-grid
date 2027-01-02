@@ -1,7 +1,7 @@
 import { STEPS_PER_BAR } from '../constants/limits.ts';
 import { SAMPLES } from '../constants/samples.ts';
-import type { Pattern } from '../types/sequencer.ts';
-import { audibleTracks, isBassAudible } from './pattern.ts';
+import type { Pattern, SynthId } from '../types/sequencer.ts';
+import { audibleTracks, isSynthAudible } from './pattern.ts';
 import { STEP_HITS } from './timing.ts';
 
 /** What the jungle looks like for a beat. */
@@ -12,6 +12,8 @@ export interface Mood {
   rain: number;
   /** Lives on bass notes */
   croc: boolean;
+  /** Dances to the keys */
+  butterfly: boolean;
   /** Comes to see a busy beat */
   monkey: boolean;
   /** Comes to see a very busy one */
@@ -36,14 +38,16 @@ export const moodOf = (pattern: Pattern): Mood => {
     hits += count;
     if (SAMPLES[track.sampleId].family === 'hat') hats += count;
   }
-  const { steps, sound } = pattern.bass;
-  const hasBass =
-    isBassAudible(pattern) && steps.slice(0, pattern.length).some((step) => step !== 'off');
+  const plays = (synth: SynthId) =>
+    isSynthAudible(pattern, synth) &&
+    pattern[synth].steps.slice(0, pattern.length).some((step) => step !== 'off');
+  const hasBass = plays('bass');
 
   return {
-    isNight: hasBass && sound.dirt >= NIGHT_DIRT,
+    isNight: hasBass && pattern.bass.sound.dirt >= NIGHT_DIRT,
     rain: RAIN_HATS.filter((amount) => hats / bars >= amount).length,
     croc: hasBass,
+    butterfly: plays('keys'),
     monkey: hits / bars >= MONKEY_HITS,
     jaguar: hits / bars >= JAGUAR_HITS,
   };

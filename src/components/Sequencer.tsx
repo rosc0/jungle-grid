@@ -6,16 +6,17 @@ import { useSong } from '../hooks/useSong';
 import { usePlayhead } from '../hooks/usePlayhead';
 import { useShortcuts } from '../hooks/useShortcuts';
 import { createId } from '../lib/createId';
-import { audibleTracks, canFill, isBassAudible } from '../lib/pattern';
+import { audibleTracks, canFill, isSynthAudible } from '../lib/pattern';
 import { activePart, songSections } from '../lib/song';
-import type { BassNote, Brush, Track } from '../types/sequencer';
-import BassTrack from './bass/BassTrack';
+import type { BassNote, Brush, KeysNote, Track } from '../types/sequencer';
 import Dock from './controls/Dock';
 import Transport from './controls/Transport';
 import JamPads from './jam/JamPads';
 import JungleScene from './scene/JungleScene';
 import styles from './Sequencer.module.css';
 import SongPanel from './song/SongPanel';
+import BassTrack from './synth/BassTrack';
+import KeysTrack from './synth/KeysTrack';
 import BarTabs from './tracks/BarTabs';
 import TrackRow from './tracks/TrackRow';
 import Button from './ui/Button';
@@ -81,6 +82,13 @@ const Sequencer = () => {
   const previewBass = useCallback(
     (note: BassNote) => {
       engine.previewBass(note).catch((cause) => console.error('Could not play bass:', cause));
+    },
+    [engine]
+  );
+
+  const previewKeys = useCallback(
+    (note: KeysNote) => {
+      engine.previewKeys(note).catch((cause) => console.error('Could not play keys:', cause));
     },
     [engine]
   );
@@ -174,6 +182,7 @@ const Sequencer = () => {
             bar={bar}
             onBarChange={setSelectedBar}
             onRepeat={() => edit({ type: 'repeat' })}
+            onRemoveBar={() => edit({ type: 'removeBar', bar })}
             canFill={canFill(pattern)}
             onFill={() => {
               // Trying several fills in a row undoes in one go.
@@ -200,12 +209,21 @@ const Sequencer = () => {
             ))}
             <BassTrack
               bass={pattern.bass}
-              isAudible={isBassAudible(pattern)}
+              isAudible={isSynthAudible(pattern, 'bass')}
               isPlaying={isPlaying}
               bar={bar}
               length={length}
               edit={edit}
               onPreview={previewBass}
+            />
+            <KeysTrack
+              keys={pattern.keys}
+              isAudible={isSynthAudible(pattern, 'keys')}
+              isPlaying={isPlaying}
+              bar={bar}
+              length={length}
+              edit={edit}
+              onPreview={previewKeys}
             />
           </div>
 

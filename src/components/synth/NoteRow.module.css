@@ -37,6 +37,11 @@
   color: var(--ink);
 }
 
+/* Chord names like C#sus have to fit a phone's narrow pads. */
+.pad[data-long-label='true'] {
+  font-size: 11px;
+}
+
 /* Square off and close the gap, so a long note looks like one bar. */
 .pad[data-kind='hold'] {
   margin-left: calc(var(--px) * -1);

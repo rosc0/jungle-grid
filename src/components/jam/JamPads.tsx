@@ -37,7 +37,7 @@ const JamPads = ({ engine, pattern, partId, isPlaying, edit, onClose }: JamPadsP
     const gesture = `jam-${take.current}`;
     const { plays } = pad;
     if ('note' in plays) {
-      setTimeout(() => edit({ type: 'paintBass', start: step, end: step, note: plays }, gesture), WRITE_DELAY_MS);
+      setTimeout(() => edit({ type: 'paintNote', synth: 'bass', start: step, end: step, note: plays }, gesture), WRITE_DELAY_MS);
       return;
     }
     const track = findTrack(pattern, plays);

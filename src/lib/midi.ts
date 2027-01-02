@@ -1,7 +1,8 @@
 import { LOWEST_MIDI_NOTE } from '../constants/bass.ts';
+import { CHORDS, LOWEST_KEYS_MIDI_NOTE } from '../constants/keys.ts';
 import { STEPS_PER_BEAT } from '../constants/limits.ts';
 import { SAMPLES } from '../constants/samples.ts';
-import { audibleTracks, isBassAudible } from './pattern.ts';
+import { audibleTracks, isSynthAudible } from './pattern.ts';
 import { NO_FEEL, STEP_HITS, humanFeel, secondsPerStep, swingOffset } from './timing.ts';
 import type { Pattern, Track } from '../types/sequencer.ts';
 
@@ -13,6 +14,7 @@ const NOTE_TICKS = TICKS_PER_STEP / 4;
 /** MIDI channel 10 is drums (numbered from 0 in the file) */
 const DRUM_CHANNEL = 9;
 const BASS_CHANNEL = 0;
+const KEYS_CHANNEL = 1;
 const SLIDE_OVERLAP_TICKS = 10;
 
 interface MidiEvent {
@@ -88,7 +90,7 @@ const bassEvents = (placed: Placed[], endTick: number): MidiEvent[] => {
 
   for (const { pattern, startTick } of placed) {
     const { bass, length, swing } = pattern;
-    if (!isBassAudible(pattern)) continue;
+    if (!isSynthAudible(pattern, 'bass')) continue;
     bass.steps.slice(0, length).forEach((step, i) => {
       if (step === 'hold') return;
       const tick = startTick + Math.round((i + swingOffset(i, swing)) * TICKS_PER_STEP);
@@ -110,6 +112,32 @@ const bassEvents = (placed: Placed[], endTick: number): MidiEvent[] => {
   return events;
 };
 
+const keysEvents = (placed: Placed[], endTick: number): MidiEvent[] => {
+  const events: MidiEvent[] = [];
+  let playing: number[] = [];
+  const stop = (tick: number) => {
+    for (const note of playing) events.push({ tick, bytes: [0x80 | KEYS_CHANNEL, note, 0] });
+    playing = [];
+  };
+
+  for (const { pattern, startTick } of placed) {
+    const { keys, length, swing } = pattern;
+    if (!isSynthAudible(pattern, 'keys')) continue;
+    keys.steps.slice(0, length).forEach((step, i) => {
+      if (step === 'hold') return;
+      const tick = startTick + Math.round((i + swingOffset(i, swing)) * TICKS_PER_STEP);
+      stop(tick);
+      if (step === 'off') return;
+      playing = CHORDS[step.chord].notes.map((above) => LOWEST_KEYS_MIDI_NOTE + step.note + above);
+      for (const note of playing) {
+        events.push({ tick, bytes: [0x90 | KEYS_CHANNEL, note, toVelocity(0.85, keys.sound.level)] });
+      }
+    });
+  }
+  stop(endTick);
+  return events;
+};
+
 /** A pattern and where it starts in the file */
 interface Placed {
   pattern: Pattern;
@@ -118,7 +146,7 @@ interface Placed {
 
 /**
  * Write patterns one after another as a Standard MIDI File, with one track per audible
- * drum and one for the bass. All parts of a song share a kit, so the first one names them.
+ * drum and one each for the bass and keys. All parts of a song share a kit, so the first one names them.
  */
 export const patternsToMidi = (patterns: Pattern[]): number[] => {
   const placed: Placed[] = [];
@@ -140,8 +168,13 @@ export const patternsToMidi = (patterns: Pattern[]): number[] => {
       return track ? drumEvents(track, pattern, startTick) : [];
     }),
   ]);
-  const bass = bassEvents(placed, endTick);
-  const tracks = [tempo, ...drums, ...(bass.length > 0 ? [[nameEvent('Bass'), ...bass]] : [])];
+  const synths = Object.entries({
+    Bass: bassEvents(placed, endTick),
+    Rhodes: keysEvents(placed, endTick),
+  })
+    .filter(([, events]) => events.length > 0)
+    .map(([name, events]) => [nameEvent(name), ...events]);
+  const tracks = [tempo, ...drums, ...synths];
   const header = chunk('MThd', [...int(1, 2), ...int(tracks.length, 2), ...int(PPQ, 2)]);
   return [...header, ...tracks.flatMap((events) => trackChunk(events, endTick))];
 };

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { PRESETS, createPattern } from '../src/constants/presets.ts';
-import { emptyBassSteps, paintBass, parseBassLine } from '../src/lib/bass.ts';
+import { createBass, paintNote, parseBassLine } from '../src/lib/synth.ts';
 import { createHistory, historyReducer } from '../src/lib/history.ts';
 import { activePart, createSong, songReducer, songSections } from '../src/lib/song.ts';
 import type { BassStep } from '../src/types/sequencer.ts';
@@ -9,25 +9,29 @@ import type { BassStep } from '../src/types/sequencer.ts';
 const line = (text: string) => parseBassLine(text);
 const C = { note: 0, slide: false };
 
-test('every preset bass line is exactly as long as its pattern', () => {
-  for (const [id, { bass, length }] of Object.entries(PRESETS)) {
-    if (!bass) continue;
-    const words = bass.line.trim().split(/\s+/);
-    assert.equal(words.length, length, id);
-    const silent = words.filter((word) => word === '.').length;
-    const steps = createPattern(id).bass.steps.slice(0, length);
-    assert.equal(steps.filter((step) => step === 'off').length, silent, id);
+test('every preset bass and keys line is exactly as long as its pattern', () => {
+  for (const [id, preset] of Object.entries(PRESETS)) {
+    for (const synth of ['bass', 'keys'] as const) {
+      const line = preset[synth]?.line;
+      if (!line) continue;
+      const words = line.trim().split(/\s+/);
+      assert.equal(words.length, preset.length, `${id} / ${synth}`);
+      // A typo would be read as silence.
+      const silent = words.filter((word) => word === '.').length;
+      const steps = createPattern(id)[synth].steps.slice(0, preset.length);
+      assert.equal(steps.filter((step) => step === 'off').length, silent, `${id} / ${synth}`);
+    }
   }
 });
 
 test('dragging makes a note longer or shorter, and never stretches another one', () => {
-  let steps: BassStep[] = paintBass(emptyBassSteps(), 2, 6, C);
+  let steps: BassStep[] = paintNote(createBass().steps, 2, 6, C);
   assert.deepEqual(steps, line('. . C1 - - - -'));
-  steps = paintBass(steps, 2, 4, C);
+  steps = paintNote(steps, 2, 4, C);
   assert.deepEqual(steps, line('. . C1 - -'));
   // A new note in the middle of a held one cuts it short.
-  assert.deepEqual(paintBass(line('C1 - - - -'), 2, 2, { note: 5, slide: true }), line('C1 - ~F1'));
-  assert.deepEqual(paintBass(line('C1 - - . C2'), 0, 0, null), line('. . . . C2'));
+  assert.deepEqual(paintNote(line('C1 - - - -'), 2, 2, { note: 5, slide: true }), line('C1 - ~F1'));
+  assert.deepEqual(paintNote(line('C1 - - . C2'), 0, 0, null), line('. . . . C2'));
 });
 
 test('parts share a kit and tempo but keep their own notes', () => {

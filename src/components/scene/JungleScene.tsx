@@ -1,6 +1,5 @@
 import { useEffect, useRef } from 'react';
-import type { DrumEngine } from '../../audio/DrumEngine';
-import type { SampleFamily } from '../../constants/samples';
+import type { DrumEngine, TapEvent } from '../../audio/DrumEngine';
 import { moodOf } from '../../lib/mood';
 import type { Mood } from '../../lib/mood';
 import type { Pattern } from '../../types/sequencer';
@@ -10,7 +9,7 @@ import styles from './JungleScene.module.css';
 import Wordmark from './Wordmark';
 
 /** Roughly how long each reaction takes to settle, in milliseconds. */
-const SETTLE_MS: Energy = { kick: 90, snare: 130, hat: 80, crash: 350, bass: 130 };
+const SETTLE_MS: Energy = { kick: 90, snare: 130, hat: 80, crash: 350, bass: 130, keys: 300 };
 /** How quickly animals arrive and leave */
 const ARRIVE_MS = 220;
 
@@ -31,10 +30,10 @@ const JungleScene = ({ engine, pattern, isPlaying, isJamming }: JungleSceneProps
   const jungle = useRef<Jungle | null>(null);
   const mood = useRef<Mood | null>(null);
   const frame = useRef<Frame>({
-    energy: { kick: 0, snare: 0, hat: 0, crash: 0, bass: 0 },
+    energy: { kick: 0, snare: 0, hat: 0, crash: 0, bass: 0, keys: 0 },
     litGroup: 0,
     rain: 0,
-    visitors: { croc: 0, monkey: 0, jaguar: 0 },
+    visitors: { croc: 0, butterfly: 0, monkey: 0, jaguar: 0 },
     time: 0,
   });
   const isLive = isPlaying || isJamming;
@@ -96,18 +95,19 @@ const JungleScene = ({ engine, pattern, isPlaying, isJamming }: JungleSceneProps
     const state = frame.current;
     const drawFrame = draw.current;
     const { energy, visitors } = state;
-    const react = (families: SampleFamily[], hasBass: boolean) => {
+    const react = ({ families, hasBass, hasKeys }: TapEvent) => {
       for (const family of families) {
         if (family !== 'fx') energy[family] = 1;
       }
       if (hasBass) energy.bass = 1;
+      if (hasKeys) energy.keys = 1;
       if (families.includes('hat')) state.litGroup = (state.litGroup + 1) % FIREFLY_GROUPS;
     };
 
     let heard: Pattern | null = null;
     const unsubscribe = [
-      engine.onStep(({ families, hasBass, section }) => {
-        const next = engine.sections[section]?.pattern;
+      engine.onStep((event) => {
+        const next = engine.sections[event.section]?.pattern;
         if (next && next !== heard) {
           heard = next;
           changeMood.current(moodOf(next));
@@ -116,10 +116,10 @@ const JungleScene = ({ engine, pattern, isPlaying, isJamming }: JungleSceneProps
             draw.current();
           }
         }
-        if (!isStill) react(families, hasBass);
+        if (!isStill) react(event);
       }),
-      engine.onTap(({ families, hasBass }) => {
-        if (!isStill) react(families, hasBass);
+      engine.onTap((event) => {
+        if (!isStill) react(event);
       }),
     ];
 

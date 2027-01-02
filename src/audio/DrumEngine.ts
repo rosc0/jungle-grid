@@ -1,12 +1,13 @@
 import { STEPS_PER_BAR, STEPS_PER_BEAT } from '../constants/limits';
 import { METRONOME_FILE, SAMPLES } from '../constants/samples';
 import type { SampleFamily } from '../constants/samples';
-import { isNote } from '../lib/bass';
-import { audibleTracks, isBassAudible } from '../lib/pattern';
+import { audibleTracks, isSynthAudible } from '../lib/pattern';
 import type { Section } from '../lib/song';
+import { isNote } from '../lib/synth';
 import { NO_FEEL, STEP_HITS, humanFeel, secondsPerStep, swingOffset } from '../lib/timing';
-import type { BassNote, Pattern, Track } from '../types/sequencer';
+import type { BassNote, KeysNote, Pattern, Track } from '../types/sequencer';
 import { ReeseBass } from './ReeseBass';
+import { Rhodes } from './Rhodes';
 import { startTicker } from './ticker';
 
 /** How far ahead notes are queued. Long enough to ride out a busy main thread. */
@@ -15,6 +16,7 @@ const START_DELAY_SECONDS = 0.06;
 /** A tiny fade when one hit cuts off another, so it doesn't click. */
 const CUT_SECONDS = 0.004;
 const BASS_PREVIEW_SECONDS = 0.45;
+const KEYS_PREVIEW_SECONDS = 0.6;
 
 const SOUNDS_URL = `${import.meta.env.BASE_URL}sounds/`;
 
@@ -27,10 +29,11 @@ export interface StepEvent {
   /** Where that part is in the sections being played */
   section: number;
   hasBass: boolean;
+  hasKeys: boolean;
 }
 
 /** Sent when a pad is tapped. */
-export type TapEvent = Pick<StepEvent, 'families' | 'hasBass'>;
+export type TapEvent = Pick<StepEvent, 'families' | 'hasBass' | 'hasKeys'>;
 
 interface Voice {
   source: AudioBufferSourceNode;
@@ -73,6 +76,9 @@ export class DrumEngine {
   private queue: (StepEvent & { time: number })[] = [];
   private bass: ReeseBass | null = null;
   private bassPreview: ReeseBass | null = null;
+  private keys: Rhodes | null = null;
+  /** Kept between previews, so that one note rings on into the next */
+  private keysPreview: Rhodes | null = null;
   private section = 0;
   /** How many times the current section has played */
   private timesPlayed = 0;
@@ -94,11 +100,12 @@ export class DrumEngine {
   set sections(sections: Section[]) {
     const before = this.pattern;
     this.currentSections = sections;
-    const { bass, bpm } = this.pattern;
+    const { bass, keys, bpm } = this.pattern;
     if (before.bass.sound !== bass.sound || before.bpm !== bpm) this.bass?.setSound(bass.sound, bpm);
+    if (before.keys.sound !== keys.sound || before.bpm !== bpm) this.keys?.setSound(keys.sound, bpm);
   }
 
-  /** Every part shares one kit, tempo and bass sound, so any of them will do. */
+  /** Every part shares one kit, tempo and instrument sounds, so any of them will do. */
   private get pattern() {
     return this.currentSections[0].pattern;
   }
@@ -139,6 +146,8 @@ export class DrumEngine {
     this.voices.clear();
     this.bass?.dispose();
     this.bass = null;
+    this.keys?.dispose();
+    this.keys = null;
   }
 
   /** Play a track's sound once, so you can hear it while the loop is stopped. */
@@ -157,12 +166,12 @@ export class DrumEngine {
 
   /** Play a pad. Like a preview, but the jungle reacts too. */
   tap(track: Track) {
-    this.emitTap({ families: [SAMPLES[track.sampleId].family], hasBass: false });
+    this.emitTap({ families: [SAMPLES[track.sampleId].family], hasBass: false, hasKeys: false });
     return this.preview(track);
   }
 
   tapBass(note: BassNote) {
-    this.emitTap({ families: [], hasBass: true });
+    this.emitTap({ families: [], hasBass: true, hasKeys: false });
     return this.previewBass(note);
   }
 
@@ -201,6 +210,16 @@ export class DrumEngine {
     voice.play(note, start, false, `preview-${start}`);
     voice.dispose(start + BASS_PREVIEW_SECONDS);
     this.bassPreview = voice;
+  }
+
+  async previewKeys(note: KeysNote) {
+    const context = await this.openContext();
+    const { keys, bpm } = this.pattern;
+    const start = context.currentTime + CUT_SECONDS;
+    if (this.keysPreview) this.keysPreview.setSound(keys.sound, bpm);
+    else this.keysPreview = new Rhodes(context, this.output!, keys.sound, bpm, start);
+    this.keysPreview.play(note, start);
+    this.keysPreview.release(start + KEYS_PREVIEW_SECONDS);
   }
 
   /** Load any sounds the current pattern uses that aren't ready yet. */
@@ -319,6 +338,7 @@ export class DrumEngine {
     }
 
     this.playBass(pattern, step, time);
+    this.playKeys(pattern, step, time);
     if (families.includes('kick')) this.bass?.duck(time);
 
     if (this.metronome && step % STEPS_PER_BEAT === 0) {
@@ -331,19 +351,31 @@ export class DrumEngine {
       });
     }
 
-    const hasBass = isBassAudible(pattern) && pattern.bass.steps[step] !== 'off';
-    this.queue.push({ step, time, families, partId, section, hasBass });
+    const hasBass = isSynthAudible(pattern, 'bass') && pattern.bass.steps[step] !== 'off';
+    const hasKeys = isSynthAudible(pattern, 'keys') && pattern.keys.steps[step] !== 'off';
+    this.queue.push({ step, time, families, partId, section, hasBass, hasKeys });
   }
 
   private playBass(pattern: Pattern, step: number, time: number) {
     const { bass, bpm } = pattern;
-    const current = isBassAudible(pattern) ? bass.steps[step] : 'off';
+    const current = isSynthAudible(pattern, 'bass') ? bass.steps[step] : 'off';
     if (current === 'off') {
       this.bass?.release(time);
     } else if (isNote(current)) {
       // Made when first needed, so beats without bass cost nothing extra.
       this.bass ??= new ReeseBass(this.context!, this.output!, bass.sound, bpm, time);
       this.bass.play(current.note, time, current.slide, `${this.pass}-${step}`);
+    }
+  }
+
+  private playKeys(pattern: Pattern, step: number, time: number) {
+    const { keys, bpm } = pattern;
+    const current = isSynthAudible(pattern, 'keys') ? keys.steps[step] : 'off';
+    if (current === 'off') {
+      this.keys?.release(time);
+    } else if (isNote(current)) {
+      this.keys ??= new Rhodes(this.context!, this.output!, keys.sound, bpm, time);
+      this.keys.play(current, time);
     }
   }
 

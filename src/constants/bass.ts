@@ -20,7 +20,7 @@ export const WOBBLE_RATES = [
   { label: '1/16', beats: 1 / 4 },
 ];
 
-interface KnobSpec {
+export interface KnobSpec {
   label: string;
   hint: string;
   min: number;
@@ -29,7 +29,10 @@ interface KnobSpec {
 
 const percent = { min: 0, max: 100 };
 
-/** In the order they appear, which is roughly the order the sound passes through them. */
+/**
+ * In the order they appear, which is roughly the order the sound passes through them.
+ * Share links store the values in this order, so add new ones at the end.
+ */
 export const BASS_KNOBS: Record<BassKnob, KnobSpec> = {
   detune: { label: 'Detune', hint: 'How far apart the three saws are tuned', ...percent },
   motion: { label: 'Motion', hint: 'Slow notches that make the sound churn', ...percent },

@@ -1,5 +1,6 @@
-import { parseBassLine, createBass } from '../lib/bass.ts';
+import { createBass, createKeys, parseBassLine, parseKeysLine } from '../lib/synth.ts';
 import { BASS_SOUNDS } from './bass.ts';
+import { KEYS_SOUNDS } from './keys.ts';
 import { MAX_STEPS } from './limits.ts';
 import { TRACK_COLORS } from './samples.ts';
 import type { Pattern, StepKind, Track } from '../types/sequencer.ts';
@@ -32,6 +33,8 @@ interface Preset {
   sounds?: Partial<Record<KitId, string>>;
   /** Note names, "-" holds, "." is silent, and "~" slides into the note */
   bass?: { line: string; sound: keyof typeof BASS_SOUNDS };
+  /** The same, but a chord goes after the note: "F3:min9" */
+  keys?: { line: string; sound: keyof typeof KEYS_SOUNDS };
 }
 
 const SYMBOLS: Record<string, StepKind> = { x: 'hit', o: 'ghost', r: 'roll' };
@@ -137,6 +140,38 @@ export const PRESETS: Record<string, Preset> = {
              F1 - . C2 . . D#1 - - . ~F1 - - . . .`,
     },
   },
+  deepJungle: {
+    name: 'Deep jungle',
+    bpm: 166,
+    swing: 10,
+    length: 64,
+    steps: {
+      kick: `x.x. .... ..x. ....  x.x. .... ..x. ....
+             x.x. .... ..xx ....  x... ..x. ..x. ....`,
+      snare: `.... x... .... x...  .... x... .... ..x.
+              .... x... .... x...  .... x... .... x..r`,
+      ghost: `.... ...o .o.. ...o  .... ...o .o.. ....
+              .... ...o .o.. ...o  .... ...o .o.. ....`,
+      hat: `x.x. x.x. x.x. x.x.  x.x. x.x. x.x. x.x.
+            x.x. x.x. x.x. x.x.  x.x. x.x. x.x. x...`,
+      crash: `x... .... .... ....  .... .... .... ....
+              .... .... .... ....  .... .... .... ....`,
+    },
+    bass: {
+      sound: 'deep',
+      line: `F1 - - - - - . . . . F1 - - - . .
+             C#1 - - - - - . . . . C#1 - - - . .
+             D#1 - - - - - . . . . D#1 - - - . .
+             C1 - - - - - . . ~D#1 - - - ~E1 - - -`,
+    },
+    keys: {
+      sound: 'deep',
+      line: `F3:min9 - - - - - - - . . C5 - G#4 - - -
+             C#3:maj9 - - - - - - - . . G#4 - F4 - - -
+             D#3:maj9 - - - - - - - . . A#4 - G4 - - -
+             C3:min9 - - - - - - - D#5 - D5 - A#4 - G4 -`,
+    },
+  },
   halfTime: {
     name: 'Half-time',
     bpm: 170,
@@ -172,7 +207,7 @@ export const DEFAULT_PRESET = 'breakbeat';
 
 /** Build a fresh pattern from a preset. */
 export const createPattern = (presetId: string = DEFAULT_PRESET): Pattern => {
-  const { bpm, swing, length, steps, sounds, bass } = PRESETS[presetId] ?? PRESETS[DEFAULT_PRESET];
+  const { bpm, swing, length, steps, sounds, bass, keys } = PRESETS[presetId] ?? PRESETS[DEFAULT_PRESET];
   const tracks: Track[] = KIT.map((track, i) => ({
     ...track,
     sampleId: sounds?.[track.id] ?? track.sampleId,
@@ -190,5 +225,6 @@ export const createPattern = (presetId: string = DEFAULT_PRESET): Pattern => {
     length,
     tracks,
     bass: createBass(parseBassLine(bass?.line), bass && BASS_SOUNDS[bass.sound].sound),
+    keys: createKeys(parseKeysLine(keys?.line), keys && KEYS_SOUNDS[keys.sound].sound),
   };
 };
