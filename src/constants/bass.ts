@@ -65,7 +65,7 @@ export const BASS_SOUNDS: Record<string, { name: string; sound: BassSound }> = {
   },
   foghorn: {
     name: 'Foghorn',
-    sound: { detune: 70, motion: 25, dirt: 60, filter: 32, reso: 30, wobble: 20, rate: 1, vary: 10, glide: 70, sub: 80, duck: 40, level: 0 },
+    sound: { detune: 70, motion: 25, dirt: 60, filter: 32, reso: 30, wobble: 20, rate: 1, vary: 10, glide: 70, sub: 80, duck: 40, level: -4 },
   },
   deep: {
     name: 'Deep sub',

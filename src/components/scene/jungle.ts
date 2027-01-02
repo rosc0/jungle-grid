@@ -1,3 +1,4 @@
+import { noise } from '../../lib/random';
 import { BUTTERFLY, BUTTERFLY_CLOSED, CROC, CROC_SNAP, FROG, FROG_HOP, JAGUAR, MACAW, MACAW_FLAP, MONKEY, MONKEY_CHEER, drawSprite } from './sprites';
 
 /** How strongly each part of the scene is reacting, from 0 (still) to 1 (just hit). */
@@ -278,8 +279,8 @@ export const drawJungle = (
   context.fillStyle = RAIN;
   const drops = Math.round((rain / MAX_RAIN) * width * 0.35);
   for (let i = 0; i < drops; i++) {
-    const fall = (i * 37 + time * (0.06 + (i % 5) * 0.012)) % (height + 6);
-    const x = (i * 53 + width * 2 - Math.round(fall / 3)) % width;
+    const fall = (noise('fall', i) * height + time * (0.06 + (i % 5) * 0.012)) % (height + 6);
+    const x = (Math.round(noise('drop', i) * width) + width * 2 - Math.round(fall / 3)) % width;
     context.fillRect(x, Math.round(fall) - 6, 1, 2);
     context.fillRect(x - 1, Math.round(fall) - 4, 1, 2);
   }

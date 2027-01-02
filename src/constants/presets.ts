@@ -172,6 +172,164 @@ export const PRESETS: Record<string, Preset> = {
              C3:min9 - - - - - - - D#5 - D5 - A#4 - G4 -`,
     },
   },
+  slowRoller: {
+    name: 'Slow roller',
+    bpm: 172,
+    swing: 0,
+    length: 64,
+    steps: {
+      kick: `x... .... ..x. ....  x... .... ..x. ....
+             x... .... ..x. ....  x... .... ..x. .x..`,
+      snare: `.... x... .... x...  .... x... .... x...
+              .... x... .... x...  .... x... .... x..x`,
+      ghost: `.... ...o .o.. ....  .... ...o .o.. ..o.
+              .... ...o .o.. ....  .... ...o .o.. ....`,
+      hat: `x.o. x.o. x.o. x.o.  x.o. x.o. x.o. x.o.
+            x.o. x.o. x.o. x.o.  x.o. x.o. x.o. x...`,
+      crash: `x... .... .... ....  .... .... .... ....
+              .... .... .... ....  .... .... .... ....`,
+    },
+    // One note lasts nearly two bars, so the Reese has time to churn.
+    bass: {
+      sound: 'reese',
+      line: `E1 - - - - - - - - - - - - - - -
+             - - - - - - - - - - - - . . . .
+             G1 - - - - - - - - - - - - - - -
+             ~D1 - - - - - - - - - - - ~D#1 - - -`,
+    },
+    keys: {
+      sound: 'glass',
+      line: `. . . . . . . . . . . . . . . .
+             . . . . . . . . B4 - . G4 - - . .
+             . . . . . . . . . . . . . . . .
+             . . . . . . . . A4 - . F#4 - - . .`,
+    },
+  },
+  midnightRain: {
+    name: 'Midnight rain',
+    bpm: 165,
+    swing: 15,
+    length: 64,
+    steps: {
+      kick: `x.x. .... ..x. ....  x.x. .... ..xx ....
+             x.x. .... ..x. ....  x... ..x. ..x. ....`,
+      snare: `.... x... .... x...  .... x... .... ..x.
+              .... x... .... x...  .... x... .... x...`,
+      ghost: `...o ...o .o.. ...o  ...o ...o .o.. ....
+              ...o ...o .o.. ...o  ...o ...o .o.. ..oo`,
+      hat: `x.x. x.x. x.x. x.x.  x.x. x.x. x.x. x.x.
+            x.x. x.x. x.x. x.x.  x.x. x.x. x.x. x.x.`,
+      'hat-alt': `.o.o .o.o .o.o .o.r  .o.o .o.o .o.o .o.r
+                  .o.o .o.o .o.o .o.r  .o.o .o.o .o.o .r.r`,
+    },
+    bass: {
+      sound: 'foghorn',
+      line: `A1 - - - - - - - - - - - - - - -
+             - - - - - - - - - - . . . . . .
+             F1 - - - - - - - - - - - - - . .
+             ~G1 - - - - - - - - - - - ~G#1 - - -`,
+    },
+    keys: {
+      sound: 'deep',
+      line: `A3:min9 - - - - - - - - - - - . . . .
+             . . . . E5 - - C5 - - B4 - - - - -
+             F3:maj9 - - - - - - - - - - - . . . .
+             G3:sus - - - - - - - D5 - - B4 - - - -`,
+    },
+  },
+  liquidSunrise: {
+    name: 'Liquid sunrise',
+    bpm: 174,
+    swing: 0,
+    length: 64,
+    steps: {
+      kick: `x... .... ..x. ....  x... .... ..x. ....
+             x... .... ..x. ....  x... .... ..x. ....`,
+      snare: `.... x... .... x...  .... x... .... x...
+              .... x... .... x...  .... x... .... x...`,
+      ghost: `.... .... .o.. ...o  .... .... .o.. ....
+              .... .... .o.. ...o  .... .... .o.. ..oo`,
+      hat: `..x. ..x. ..x. ..x.  ..x. ..x. ..x. ..x.
+            ..x. ..x. ..x. ..x.  ..x. ..x. ..x. ..x.`,
+      'hat-alt': `o... o..o o... o..o  o... o..o o... o..o
+                  o... o..o o... o..o  o... o..o o... o...`,
+      crash: `x... .... .... ....  .... .... .... ....
+              .... .... .... ....  .... .... .... ....`,
+    },
+    bass: {
+      sound: 'deep',
+      line: `G1 - - - - - - - - - . . G1 - - .
+             F#1 - - - - - - - - - . . F#1 - ~A1 -
+             B1 - - - - - - - - - . . B1 - - .
+             A1 - - - - - - - - - . . ~E1 - ~F#1 -`,
+    },
+    keys: {
+      sound: 'suitcase',
+      line: `G3:maj9 - - - - - . . D5 - B4 - A4 - - -
+             F#3:min7 - - - - - . . C#5 - A4 - E4 - - -
+             B3:min9 - - - - - . . F#5 - D5 - C#5 - - -
+             A3:sus - - - - - . . E5 - - D5 - B4 - -`,
+    },
+  },
+  halftimeMonster: {
+    name: 'Halftime monster',
+    bpm: 172,
+    swing: 0,
+    length: 64,
+    steps: {
+      kick: `x... .... .... ..x.  ..x. .... .... ....
+             x... .... .... ..x.  ..x. ..x. .... ....`,
+      snare: `.... .... x... ....  .... .... x... ....
+              .... .... x... ....  .... .... x... ....`,
+      'snare-alt': `.... .... .... ....  .... .... .... ..o.
+                    .... .... .... ....  .... .... .... x.rr`,
+      hat: `x.o. x.o. x.o. x.r.  x.o. x.o. x.o. x.o.
+            x.o. x.o. x.o. x.r.  x.o. x.o. x.o. ....`,
+      'open-hat': `.... .... .... ....  .... ..x. .... ....
+                   .... .... .... ....  .... ..x. .... ....`,
+      crash: `x... .... .... ....  .... .... .... ....
+              .... .... .... ....  .... .... .... ....`,
+    },
+    sounds: {
+      kick: 'grumpyBoulder',
+      snare: 'grumpyGatedSnare',
+      'snare-alt': 'grumpyCrunchSnare',
+      hat: 'grumpyGritHat',
+      'open-hat': 'grumpyOpenRust',
+      crash: 'grumpyTrashCrash',
+    },
+    bass: {
+      sound: 'neuro',
+      line: `F1 - - - - - - - - - - - ~F#1 - - -
+             ~F1 - - - - - - - . . . . C2 - ~B1 -
+             F1 - - - - - - - - - - - ~G#1 - - -
+             ~E1 - - - - - - - - - - - . . . .`,
+    },
+  },
+  tearOut: {
+    name: 'Amen tear-out',
+    bpm: 170,
+    swing: 5,
+    length: 32,
+    steps: {
+      kick: 'x.x. .... ..xx ..x.  ..x. .... x... ....',
+      snare: '.... x..x .x.. x..x  .x.. x... .x.. xxrr',
+      'snare-alt': '.... .... .... .x..  .... ..x. ...x ....',
+      ghost: '.... ..o. o... ....  o..o ...o o.o. ....',
+      hat: 'x.x. x.x. x.x. x.x.  x.x. x.x. x.x. ....',
+      crash: 'x... .... .... ....  .... .... x... ....',
+    },
+    bass: {
+      sound: 'growl',
+      line: `F1 - - . . . F1 . . . ~G#1 - - . F1 .
+             D#1 - - . . . D#1 . C1 - - - . . . .`,
+    },
+    keys: {
+      sound: 'stab',
+      line: `F4:min7 . . F4:min7 . . . . . . F4:min7 . . . . .
+             D#4:min7 . . D#4:min7 . . . . . . . . . . . .`,
+    },
+  },
   halfTime: {
     name: 'Half-time',
     bpm: 170,
