@@ -9,7 +9,8 @@
     "start": "vite preview",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "node --test \"tests/*.test.ts\""
+    "test": "node --test \"tests/*.test.ts\"",
+    "drums": "node tools/make-drums.ts"
   },
   "dependencies": {
     "@fontsource-variable/dm-sans": "^6.0.2",

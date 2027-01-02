@@ -11,7 +11,7 @@ A jungle and drum & bass step sequencer that runs in your browser. Press Play an
 - **Repeat ×2** doubles the pattern and copies it into the new half, ready for a variation.
 - **Fill** ends the bar on screen with a drum fill. Press it again for a different one.
 - **Humanise** plays each hit slightly late and uneven, a bit differently every time round.
-- **Shape each track** with mute, solo, pitch and level. Open its settings to change the sound (there are 28), name or colour, or to duplicate or delete it.
+- **Shape each track** with mute, solo, pitch and level. Open its settings to change the sound (28 from the Amen break and 17 grumpier ones), name or colour, or to duplicate or delete it.
 - **Play the bass:** pick a note, then tap a step for a short one or drag for a long one. Tap a note to change its pitch, or again to remove it. **Slide** glides in from the note before.
 - **Shape the bass** with Detune, Motion, Dirt, Filter, Reso, Wobble, Vary (each note comes out different), Glide, Sub and Duck (dips under the kick). Or start from one of five sounds.
 - **Build a song:** New part copies the one on screen so you can vary it. Parts share a kit, tempo and bass sound. Line them up, set how often each repeats, and press Play song.
@@ -77,11 +77,13 @@ src/
 ├── lib/          Pure logic: pattern edits, undo, timing, MIDI, saving and share links
 └── types/
 pwa/              Service worker for offline use, and the plugin that builds it
+tools/            Makes the grumpy drums
 tests/            Run with Node's built-in test runner
 ```
 
 Files in `lib/` and `constants/` import each other with `.ts` extensions so that Node can run them in tests without a build step.
 
+**To change a grumpy drum**, edit its recipe in `tools/make-drums.ts` and run `npm run drums`.
 **To add a sound**, put a WAV in `public/sounds` and add a line to `constants/samples.ts`.
 **To add a bass sound**, add an entry to `constants/bass.ts`.
 **To add a fill**, add an entry to `constants/fills.ts`.

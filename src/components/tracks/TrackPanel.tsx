@@ -1,13 +1,21 @@
 import { useId } from 'react';
-import { FAMILY_LABELS, SAMPLES } from '../../constants/samples';
-import type { SampleFamily } from '../../constants/samples';
+import { FAMILY_LABELS, KIT_LABELS, SAMPLES } from '../../constants/samples';
+import type { Kit, SampleFamily } from '../../constants/samples';
 import type { EditSong } from '../../hooks/useSong';
 import { createId } from '../../lib/createId';
 import type { Track } from '../../types/sequencer';
 import Button from '../ui/Button';
 import styles from './TrackPanel.module.css';
 
-const FAMILIES = Object.keys(FAMILY_LABELS) as SampleFamily[];
+/** Menus can't nest, so each heading names the kit and the kind: "Amen break: kicks". */
+const SOUND_GROUPS = (Object.keys(KIT_LABELS) as Kit[]).flatMap((kit) =>
+  (Object.keys(FAMILY_LABELS) as SampleFamily[]).map((family) => ({
+    label: `${KIT_LABELS[kit]}: ${FAMILY_LABELS[family]}`,
+    samples: Object.entries(SAMPLES).filter(
+      ([, sample]) => sample.kit === kit && sample.family === family
+    ),
+  }))
+);
 
 interface TrackPanelProps {
   track: Track;
@@ -41,15 +49,13 @@ const TrackPanel = ({ track, canRemove, canDuplicate, edit, onPreview }: TrackPa
             onPreview({ ...track, sampleId });
           }}
         >
-          {FAMILIES.map((family) => (
-            <optgroup key={family} label={FAMILY_LABELS[family]}>
-              {Object.entries(SAMPLES)
-                .filter(([, sample]) => sample.family === family)
-                .map(([sampleId, sample]) => (
-                  <option key={sampleId} value={sampleId}>
-                    {sample.label}
-                  </option>
-                ))}
+          {SOUND_GROUPS.map(({ label, samples }) => (
+            <optgroup key={label} label={label}>
+              {samples.map(([sampleId, sample]) => (
+                <option key={sampleId} value={sampleId}>
+                  {sample.label}
+                </option>
+              ))}
             </optgroup>
           ))}
         </select>

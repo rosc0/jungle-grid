@@ -28,6 +28,8 @@ interface Preset {
    * Spaces are ignored, so steps can be grouped into beats.
    */
   steps: Partial<Record<KitId, string>>;
+  /** Swap any of the starting sounds for others in SAMPLES */
+  sounds?: Partial<Record<KitId, string>>;
   /** Note names, "-" holds, "." is silent, and "~" slides into the note */
   bass?: { line: string; sound: keyof typeof BASS_SOUNDS };
 }
@@ -104,6 +106,37 @@ export const PRESETS: Record<string, Preset> = {
              F1 - . D#1 - . F1 . C1 - ~C2 - . F1 ~F2 .`,
     },
   },
+  grumpyStepper: {
+    name: 'Grumpy stepper',
+    bpm: 174,
+    swing: 0,
+    length: 32,
+    steps: {
+      kick: 'x... .... ..x. ....  x..x .... ..x. ....',
+      snare: '.... x... .... x...  .... x... .... x...',
+      'snare-alt': '.... .... .... ...o  .... .... .... ..xr',
+      ghost: '.... ...o .o.. ....  .... ...o .o.. ....',
+      hat: 'x.x. x.x. x.x. x.x.  x.x. x.x. x.x. x...',
+      'hat-alt': '.o.o .o.o .o.o .o.o  .o.o .o.o .o.r ....',
+      'open-hat': '.... .... .... ..x.  .... .... .... ....',
+      crash: 'x... .... .... ....  .... .... .... ....',
+    },
+    sounds: {
+      kick: 'grumpyStomp',
+      snare: 'grumpyCrack',
+      'snare-alt': 'grumpyTrashcan',
+      ghost: 'grumpySlap',
+      hat: 'grumpyRust',
+      'hat-alt': 'grumpyTick',
+      'open-hat': 'grumpyOpenRust',
+      crash: 'grumpyTrashCrash',
+    },
+    bass: {
+      sound: 'growl',
+      line: `F1 - - . . . F1 . ~G#1 - . F1 - . . .
+             F1 - . C2 . . D#1 - - . ~F1 - - . . .`,
+    },
+  },
   halfTime: {
     name: 'Half-time',
     bpm: 170,
@@ -139,9 +172,10 @@ export const DEFAULT_PRESET = 'breakbeat';
 
 /** Build a fresh pattern from a preset. */
 export const createPattern = (presetId: string = DEFAULT_PRESET): Pattern => {
-  const { bpm, swing, length, steps, bass } = PRESETS[presetId] ?? PRESETS[DEFAULT_PRESET];
+  const { bpm, swing, length, steps, sounds, bass } = PRESETS[presetId] ?? PRESETS[DEFAULT_PRESET];
   const tracks: Track[] = KIT.map((track, i) => ({
     ...track,
+    sampleId: sounds?.[track.id] ?? track.sampleId,
     steps: parseSteps(steps[track.id]),
     pitch: 0,
     level: 0,
