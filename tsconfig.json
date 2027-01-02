@@ -13,5 +13,5 @@
     "isolatedModules": true,
     "jsx": "react-jsx"
   },
-  "include": ["src", "tests", "pwa", "vite.config.ts"]
+  "include": ["src", "tests", "tools", "pwa", "vite.config.ts"]
 }
