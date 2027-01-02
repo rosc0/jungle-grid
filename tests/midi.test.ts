@@ -83,3 +83,11 @@ test('muted tracks are left out', () => {
   assert.ok(!names.includes('Kick'));
   assert.equal(names.length, 8);
 });
+
+test('a humanised clip has loose timing but still loops cleanly', () => {
+  const pattern = { ...createPattern('snareRush'), humanise: true, swing: 100, bpm: 300 };
+  const straight = readMidi(patternToMidi({ ...pattern, humanise: false }));
+  const loose = readMidi(patternToMidi(pattern));
+  assert.notDeepEqual(loose.tracks[1].notes, straight.tracks[1].notes);
+  for (const track of loose.tracks) assert.equal(track.endTick, 8 * PPQ);
+});

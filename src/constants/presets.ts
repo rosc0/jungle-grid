@@ -110,5 +110,5 @@ export const createPattern = (presetId: string = DEFAULT_PRESET): Pattern => {
     soloed: false,
     color: TRACK_COLORS[i],
   }));
-  return { bpm, swing, length, tracks };
+  return { bpm, swing, humanise: false, length, tracks };
 };

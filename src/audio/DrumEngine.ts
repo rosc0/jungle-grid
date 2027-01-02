@@ -2,7 +2,7 @@ import { STEPS_PER_BAR, STEPS_PER_BEAT } from '../constants/limits';
 import { METRONOME_FILE, SAMPLES } from '../constants/samples';
 import type { SampleFamily } from '../constants/samples';
 import { audibleTracks } from '../lib/pattern';
-import { STEP_HITS, secondsPerStep, swingOffset } from '../lib/timing';
+import { NO_FEEL, STEP_HITS, humanFeel, secondsPerStep, swingOffset } from '../lib/timing';
 import type { Pattern, Track } from '../types/sequencer';
 import { startTicker } from './ticker';
 
@@ -56,6 +56,8 @@ export class DrumEngine {
   private listeners = new Set<(event: StepEvent) => void>();
   private queue: (StepEvent & { time: number })[] = [];
   private nextStep = 0;
+  /** How many times the loop has come round, so humanised hits differ each time */
+  private pass = 0;
   private nextStepTime = 0;
   private stopTicker: (() => void) | null = null;
   private frame = 0;
@@ -79,6 +81,7 @@ export class DrumEngine {
     if (this.stopTicker) return failed;
 
     this.nextStep = 0;
+    this.pass = 0;
     this.nextStepTime = context.currentTime + START_DELAY_SECONDS;
     this.stopTicker = startTicker(() => this.schedule());
     this.schedule();
@@ -187,11 +190,12 @@ export class DrumEngine {
       this.playStep(this.nextStep, this.nextStepTime);
       this.nextStepTime += secondsPerStep(bpm);
       this.nextStep = (this.nextStep + 1) % length;
+      if (this.nextStep === 0) this.pass++;
     }
   }
 
   private playStep(step: number, gridTime: number) {
-    const { bpm, swing, tracks } = this.pattern;
+    const { bpm, swing, humanise, tracks } = this.pattern;
     const stepSeconds = secondsPerStep(bpm);
     const time = gridTime + swingOffset(step, swing) * stepSeconds;
     const families: SampleFamily[] = [];
@@ -200,8 +204,9 @@ export class DrumEngine {
       const kind = track.steps[step];
       if (kind === 'off') continue;
       families.push(SAMPLES[track.sampleId].family);
+      const feel = humanise ? humanFeel(track.id, step, this.pass) : NO_FEEL;
       for (const { offset, velocity } of STEP_HITS[kind]) {
-        this.playTrack(track, time + offset * stepSeconds, velocity);
+        this.playTrack(track, time + feel.delay + offset * stepSeconds, velocity * feel.velocity);
       }
     }
 

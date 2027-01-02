@@ -1,7 +1,7 @@
 import { STEPS_PER_BEAT } from '../constants/limits.ts';
 import { SAMPLES } from '../constants/samples.ts';
 import { audibleTracks } from './pattern.ts';
-import { STEP_HITS, swingOffset } from './timing.ts';
+import { NO_FEEL, STEP_HITS, humanFeel, secondsPerStep, swingOffset } from './timing.ts';
 import type { Pattern, Track } from '../types/sequencer.ts';
 
 /** Ticks per quarter note */
@@ -51,17 +51,21 @@ const trackChunk = (events: MidiEvent[], endTick: number) => {
 const toVelocity = (velocity: number, level: number) =>
   Math.min(127, Math.max(1, Math.round(100 * velocity * 10 ** (level / 20))));
 
-const trackEvents = (track: Track, length: number, swing: number): MidiEvent[] => {
+const trackEvents = (track: Track, { bpm, swing, humanise, length }: Pattern): MidiEvent[] => {
   const note = SAMPLES[track.sampleId].midiNote;
   const name = [...new TextEncoder().encode(track.name)];
+  const lastTick = length * TICKS_PER_STEP - NOTE_TICKS;
   const events: MidiEvent[] = [{ tick: 0, bytes: meta(0x03, name) }];
 
   track.steps.slice(0, length).forEach((kind, step) => {
     if (kind === 'off') return;
+    const feel = humanise ? humanFeel(track.id, step, 0) : NO_FEEL;
+    const start = step + swingOffset(step, swing) + feel.delay / secondsPerStep(bpm);
     for (const { offset, velocity } of STEP_HITS[kind]) {
-      const tick = Math.round((step + swingOffset(step, swing) + offset) * TICKS_PER_STEP);
+      // A late hit on the last step mustn't make the clip longer than the loop.
+      const tick = Math.min(lastTick, Math.round((start + offset) * TICKS_PER_STEP));
       events.push(
-        { tick, bytes: [0x90 | DRUM_CHANNEL, note, toVelocity(velocity, track.level)] },
+        { tick, bytes: [0x90 | DRUM_CHANNEL, note, toVelocity(velocity * feel.velocity, track.level)] },
         { tick: tick + NOTE_TICKS, bytes: [0x80 | DRUM_CHANNEL, note, 0] }
       );
     }
@@ -70,7 +74,8 @@ const trackEvents = (track: Track, length: number, swing: number): MidiEvent[] =
 };
 
 /** Write the pattern as a Standard MIDI File, with one track per audible drum. */
-export const patternToMidi = ({ bpm, swing, length, tracks }: Pattern): number[] => {
+export const patternToMidi = (pattern: Pattern): number[] => {
+  const { bpm, length, tracks } = pattern;
   const endTick = length * TICKS_PER_STEP;
   const tempoTrack = trackChunk(
     [
@@ -80,7 +85,7 @@ export const patternToMidi = ({ bpm, swing, length, tracks }: Pattern): number[]
     endTick
   );
   const drumTracks = audibleTracks(tracks).map((track) =>
-    trackChunk(trackEvents(track, length, swing), endTick)
+    trackChunk(trackEvents(track, pattern), endTick)
   );
   const header = chunk('MThd', [...int(1, 2), ...int(drumTracks.length + 1, 2), ...int(PPQ, 2)]);
   return [...header, ...tempoTrack, ...drumTracks.flat()];

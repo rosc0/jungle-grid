@@ -15,6 +15,9 @@ const hasSample = (id: string) => Object.prototype.hasOwnProperty.call(SAMPLES, 
 const toNumber = (value: unknown, min: number, max: number, fallback: number) =>
   typeof value === 'number' && Number.isFinite(value) ? clamp(value, min, max) : fallback;
 
+const isFirstWithId = (track: Track, i: number, tracks: Track[]) =>
+  tracks.findIndex(({ id }) => id === track.id) === i;
+
 const parseTrack = (data: unknown): Track | null => {
   if (!isRecord(data) || typeof data.id !== 'string') return null;
   if (typeof data.sampleId !== 'string' || !hasSample(data.sampleId)) return null;
@@ -33,22 +36,28 @@ const parseTrack = (data: unknown): Track | null => {
   };
 };
 
+/** Check and repair untrusted data. Returns null if there is nothing usable in it. */
+export const toPattern = (data: unknown): Pattern | null => {
+  if (!isRecord(data) || !Array.isArray(data.tracks)) return null;
+  const tracks = data.tracks
+    .map(parseTrack)
+    .filter((track): track is Track => track !== null)
+    .filter(isFirstWithId)
+    .slice(0, MAX_TRACKS);
+  if (tracks.length === 0) return null;
+  return {
+    bpm: toNumber(data.bpm, MIN_BPM, MAX_BPM, 170),
+    swing: toNumber(data.swing, 0, 100, 0),
+    humanise: data.humanise === true,
+    length: Math.round(toNumber(data.length, MIN_STEPS, MAX_STEPS, 16)),
+    tracks,
+  };
+};
+
 /** Rebuild a pattern from saved JSON. Returns null if there is nothing usable in it. */
 export const parsePattern = (json: string): Pattern | null => {
   try {
-    const data: unknown = JSON.parse(json);
-    if (!isRecord(data) || !Array.isArray(data.tracks)) return null;
-    const tracks = data.tracks
-      .map(parseTrack)
-      .filter((track): track is Track => track !== null)
-      .slice(0, MAX_TRACKS);
-    if (tracks.length === 0) return null;
-    return {
-      bpm: toNumber(data.bpm, MIN_BPM, MAX_BPM, 170),
-      swing: toNumber(data.swing, 0, 100, 0),
-      length: Math.round(toNumber(data.length, MIN_STEPS, MAX_STEPS, 16)),
-      tracks,
-    };
+    return toPattern(JSON.parse(json));
   } catch {
     return null;
   }

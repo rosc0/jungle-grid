@@ -4,7 +4,7 @@ import { PRESETS, createPattern, parseSteps } from '../src/constants/presets.ts'
 import { createHistory, historyReducer } from '../src/lib/history.ts';
 import { audibleTracks, patternReducer } from '../src/lib/pattern.ts';
 import { parsePattern } from '../src/lib/storage.ts';
-import { secondsPerStep, swingOffset } from '../src/lib/timing.ts';
+import { humanFeel, secondsPerStep, swingOffset } from '../src/lib/timing.ts';
 
 const ids = (tracks: { id: string }[]) => tracks.map((track) => track.id);
 
@@ -89,4 +89,37 @@ test('timing: 150 bpm gives 0.1s steps, and swing only delays off-beat steps', (
   assert.equal(secondsPerStep(150), 0.1);
   assert.equal(swingOffset(0, 100), 0);
   assert.equal(swingOffset(1, 100), 1 / 3);
+});
+
+test('a fill only changes the kick and snares in the last half of its bar', () => {
+  const before = createPattern('breakbeat');
+  const seen = new Set<string>();
+  for (let variant = 0; variant < 6; variant++) {
+    const after = patternReducer(before, { type: 'fill', bar: 0, variant });
+    seen.add(JSON.stringify(after.tracks));
+    after.tracks.forEach((track, i) => {
+      const old = before.tracks[i];
+      if (['hat', 'open-hat', 'crash'].includes(track.id)) assert.equal(track, old);
+      assert.deepEqual(track.steps.slice(0, 8), old.steps.slice(0, 8));
+      assert.deepEqual(track.steps.slice(16), old.steps.slice(16));
+    });
+  }
+  assert.equal(seen.size, 6);
+});
+
+test('fills stay inside a pattern that ends partway through a bar', () => {
+  const pattern = patternReducer(createPattern('empty'), { type: 'updateSettings', patch: { length: 20 } });
+  const filled = patternReducer(pattern, { type: 'fill', bar: 1, variant: 4 });
+  const snare = filled.tracks.find((track) => track.id === 'snare');
+  assert.deepEqual(snare?.steps, parseSteps('.... .... .... .... rrrr'));
+});
+
+test('humanised hits are a little late and quiet, and change each time round', () => {
+  for (let step = 0; step < 64; step++) {
+    const { delay, velocity } = humanFeel('kick', step, 0);
+    assert.ok(delay >= 0 && delay <= 0.012);
+    assert.ok(velocity >= 0.7 && velocity <= 1);
+  }
+  assert.notDeepEqual(humanFeel('kick', 0, 0), humanFeel('kick', 0, 1));
+  assert.deepEqual(humanFeel('kick', 0, 1), humanFeel('kick', 0, 1));
 });

@@ -1,7 +1,10 @@
 .bars {
   display: flex;
-  justify-content: space-between;
-  gap: 12px;
+  gap: 8px;
+}
+
+.fill {
+  margin-left: auto;
 }
 
 .tabs {
@@ -23,6 +26,7 @@
 
 @media (max-width: 760px) {
   .bars {
+    flex-wrap: wrap;
     gap: 6px;
   }
 

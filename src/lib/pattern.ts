@@ -1,5 +1,8 @@
-import { LEVEL_RANGE, MAX_BPM, MAX_STEPS, MAX_TRACKS, MIN_BPM, MIN_STEPS, PITCH_RANGE } from '../constants/limits.ts';
-import { TRACK_COLORS } from '../constants/samples.ts';
+import { FILLS, FILL_STEPS } from '../constants/fills.ts';
+import { LEVEL_RANGE, MAX_BPM, MAX_STEPS, MAX_TRACKS, MIN_BPM, MIN_STEPS, PITCH_RANGE, STEPS_PER_BAR } from '../constants/limits.ts';
+import { parseSteps } from '../constants/presets.ts';
+import { SAMPLES, TRACK_COLORS } from '../constants/samples.ts';
+import type { SampleFamily } from '../constants/samples.ts';
 import type { Pattern, StepKind, Track } from '../types/sequencer.ts';
 
 /** Every edit that can be made to a pattern. All of them can be undone. */
@@ -11,8 +14,10 @@ export type PatternAction =
   | { type: 'addTrack'; newId: string }
   | { type: 'duplicateTrack'; trackId: string; newId: string }
   | { type: 'removeTrack'; trackId: string }
-  | { type: 'updateSettings'; patch: Partial<Pick<Pattern, 'bpm' | 'swing' | 'length'>> }
+  | { type: 'updateSettings'; patch: Partial<Pick<Pattern, 'bpm' | 'swing' | 'humanise' | 'length'>> }
   | { type: 'repeat' }
+  /** Variants wrap around, so a counter that only goes up will do */
+  | { type: 'fill'; bar: number; variant: number }
   | { type: 'clearSteps' }
   | { type: 'load'; pattern: Pattern };
 
@@ -26,6 +31,12 @@ export const audibleTracks = (tracks: Track[]): Track[] => {
   const anySolo = tracks.some((track) => track.soloed);
   return tracks.filter((track) => !track.muted && (!anySolo || track.soloed));
 };
+
+const tracksInFamily = (pattern: Pattern, family: SampleFamily) =>
+  pattern.tracks.filter((track) => SAMPLES[track.sampleId].family === family);
+
+/** Fills are built around the snare. */
+export const canFill = (pattern: Pattern) => tracksInFamily(pattern, 'snare').length > 0;
 
 const mapTrack = (pattern: Pattern, id: string, update: (track: Track) => Track): Pattern => ({
   ...pattern,
@@ -126,6 +137,38 @@ export const patternReducer = (pattern: Pattern, action: PatternAction): Pattern
             i >= length && i < length * 2 ? track.steps[i - length] : kind
           ),
         })),
+      };
+    }
+
+    case 'fill': {
+      if (!canFill(pattern)) return pattern;
+      const fill = FILLS[action.variant % FILLS.length];
+      const barStart = action.bar * STEPS_PER_BAR;
+      const end = Math.min(barStart + STEPS_PER_BAR, pattern.length);
+      const start = Math.max(barStart, end - FILL_STEPS);
+      // In a short bar, play the end of the fill.
+      const skipped = FILL_STEPS - (end - start);
+
+      const [kick] = tracksInFamily(pattern, 'kick');
+      const [snare, alt] = tracksInFamily(pattern, 'snare');
+      const parts = new Map<string | undefined, StepKind[]>([
+        [kick?.id, parseSteps(fill.kick)],
+        [snare.id, parseSteps(fill.snare)],
+        [alt?.id, parseSteps(fill.alt)],
+      ]);
+      return {
+        ...pattern,
+        tracks: pattern.tracks.map((track) => {
+          const { family } = SAMPLES[track.sampleId];
+          if (family !== 'kick' && family !== 'snare') return track;
+          const part = parts.get(track.id) ?? emptySteps();
+          return {
+            ...track,
+            steps: track.steps.map((kind, i) =>
+              i >= start && i < end ? part[i - start + skipped] : kind
+            ),
+          };
+        }),
       };
     }
 

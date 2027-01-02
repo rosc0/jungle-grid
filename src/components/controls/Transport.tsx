@@ -3,9 +3,11 @@ import { PRESETS, createPattern } from '../../constants/presets';
 import type { EditPattern } from '../../hooks/usePattern';
 import { downloadFile } from '../../lib/download';
 import { patternToMidi } from '../../lib/midi';
+import { toShareHash } from '../../lib/shareLink';
 import type { Pattern } from '../../types/sequencer';
 import Button from '../ui/Button';
 import NumberField from '../ui/NumberField';
+import ShareButton from './ShareButton';
 import styles from './Transport.module.css';
 
 interface TransportProps {
@@ -13,11 +15,13 @@ interface TransportProps {
   edit: EditPattern;
   metronome: boolean;
   onToggleMetronome: () => void;
+  /** Missing when the browser can't install the app, or already has */
+  onInstall: (() => void) | null;
 }
 
 /** Settings and actions for the whole pattern. */
-const Transport = ({ pattern, edit, metronome, onToggleMetronome }: TransportProps) => {
-  const { bpm, swing, length } = pattern;
+const Transport = ({ pattern, edit, metronome, onToggleMetronome, onInstall }: TransportProps) => {
+  const { bpm, swing, humanise, length } = pattern;
 
   return (
     <div className={styles.transport}>
@@ -67,6 +71,13 @@ const Transport = ({ pattern, edit, metronome, onToggleMetronome }: TransportPro
             </option>
           ))}
         </select>
+        <Button
+          pressed={humanise}
+          title='Play slightly late and uneven, like a person would'
+          onClick={() => edit({ type: 'updateSettings', patch: { humanise: !humanise } })}
+        >
+          Humanise
+        </Button>
         <Button pressed={metronome} onClick={onToggleMetronome}>
           Metronome
         </Button>
@@ -76,6 +87,8 @@ const Transport = ({ pattern, edit, metronome, onToggleMetronome }: TransportPro
         >
           Export MIDI
         </Button>
+        <ShareButton getHash={() => toShareHash(pattern)} />
+        {onInstall && <Button onClick={onInstall}>Install app</Button>}
       </div>
     </div>
   );

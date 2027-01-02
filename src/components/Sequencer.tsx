@@ -1,11 +1,12 @@
 import { useCallback, useRef, useState } from 'react';
 import { MAX_TRACKS, STEPS_PER_BAR } from '../constants/limits';
 import { useDrumEngine } from '../hooks/useDrumEngine';
+import { useInstall } from '../hooks/useInstall';
 import { usePattern } from '../hooks/usePattern';
 import { usePlayhead } from '../hooks/usePlayhead';
 import { useShortcuts } from '../hooks/useShortcuts';
 import { createId } from '../lib/createId';
-import { audibleTracks } from '../lib/pattern';
+import { audibleTracks, canFill } from '../lib/pattern';
 import type { Brush, Track } from '../types/sequencer';
 import Dock from './controls/Dock';
 import Transport from './controls/Transport';
@@ -18,11 +19,25 @@ import Icon from './ui/Icon';
 
 /** The whole app: wires the pattern and the audio engine to the controls. */
 const Sequencer = () => {
-  const { pattern, edit, undo, redo, canUndo, canRedo } = usePattern();
+  const {
+    pattern,
+    edit,
+    undo,
+    redo,
+    canUndo,
+    canRedo,
+    isVisiting,
+    keepShared,
+    leaveShared,
+    isLinkDamaged,
+  } = usePattern();
+  const install = useInstall();
   const { engine, isPlaying, togglePlay, metronome, toggleMetronome, error, dismissError } =
     useDrumEngine(pattern);
   const [brush, setBrush] = useState<Brush>('hit');
   const [selectedBar, setSelectedBar] = useState(0);
+  const [fillVariant, setFillVariant] = useState(0);
+  const [isLinkWarningOpen, setIsLinkWarningOpen] = useState(isLinkDamaged);
   const grid = useRef<HTMLDivElement>(null);
 
   const { tracks, length } = pattern;
@@ -62,7 +77,21 @@ const Sequencer = () => {
           onRedo={redo}
         />
 
+        {isVisiting && (
+          <section className={styles.notice} aria-label='Shared beat'>
+            <p>This is a shared beat. Your own is safe, and changes here aren’t saved.</p>
+            <Button onClick={leaveShared}>Back to mine</Button>
+            <Button onClick={keepShared}>Replace mine with this</Button>
+          </section>
+        )}
+
         <div role='alert'>
+          {isLinkWarningOpen && (
+            <p className={styles.error}>
+              That link is damaged, so this is your own beat. Ask for the link again.
+              <Button onClick={() => setIsLinkWarningOpen(false)}>Dismiss</Button>
+            </p>
+          )}
           {error && (
             <p className={styles.error}>
               {error}
@@ -76,6 +105,7 @@ const Sequencer = () => {
           edit={edit}
           metronome={metronome}
           onToggleMetronome={toggleMetronome}
+          onInstall={install}
         />
 
         <BarTabs
@@ -85,6 +115,12 @@ const Sequencer = () => {
           bar={bar}
           onBarChange={setSelectedBar}
           onRepeat={() => edit({ type: 'repeat' })}
+          canFill={canFill(pattern)}
+          onFill={() => {
+            // Trying several fills in a row undoes in one go.
+            edit({ type: 'fill', bar, variant: fillVariant }, `fill-${bar}`);
+            setFillVariant(fillVariant + 1);
+          }}
         />
 
         <div ref={grid} className={styles.tracks}>
