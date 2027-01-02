@@ -51,15 +51,13 @@ test('parts share a kit and tempo but keep their own notes', () => {
   assert.ok(b.tracks.every(({ steps }) => steps.every((kind) => kind === 'off')));
 });
 
-test('loading a beat into one part of many leaves the others alone', () => {
-  let song = createSong(createPattern('twoStep'));
-  song = songReducer(song, { type: 'addPart', partId: 'b', entryId: 'e' });
-  const before = song.parts[0].pattern;
-  song = songReducer(song, { type: 'load', pattern: createPattern('reeseRoller') });
-  assert.deepEqual(song.parts[0].pattern, before);
-  const { pattern } = activePart(song);
-  assert.equal(pattern.length, 32);
-  assert.deepEqual(pattern.bass.steps, createPattern('reeseRoller').bass.steps);
+test('loading a beat clears the parts of the last one, and undo brings them back', () => {
+  let history = createHistory(createSong(createPattern('deepJungle')));
+  history = historyReducer(history, { type: 'edit', action: { type: 'addPart', partId: 'b', entryId: 'e' } });
+  const before = history.present;
+  history = historyReducer(history, { type: 'edit', action: { type: 'load', pattern: createPattern('twoStep') } });
+  assert.deepEqual(history.present, createSong(createPattern('twoStep')));
+  assert.deepEqual(historyReducer(history, { type: 'undo' }).present, before);
 });
 
 test('the running order can be edited, and never ends up empty', () => {
@@ -101,12 +99,9 @@ test('a beat is marked as edited until it is put back', () => {
   song = songReducer(song, { type: 'load', pattern: createPattern('twoStep') });
   assert.equal(isBeatEdited(song), false);
 
-  // With several parts only the notes count, because the kit belongs to all of them.
+  // Loading it again would clear the extra part.
   song = songReducer(song, { type: 'addPart', partId: 'b', entryId: 'e' });
-  song = songReducer(song, { type: 'load', pattern: createPattern('tearOut') });
-  assert.deepEqual(song.parts.map(({ pattern }) => pattern.beatId), ['twoStep', 'tearOut']);
-  song = songReducer(song, { type: 'updateSettings', patch: { bpm: 150 } });
-  assert.equal(isBeatEdited(song), false);
+  assert.equal(isBeatEdited(song), true);
   song = songReducer(song, { type: 'clearSteps' });
   assert.equal(activePart(song).pattern.beatId, null);
 });

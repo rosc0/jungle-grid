@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { MAX_BPM, MAX_STEPS, MIN_BPM, MIN_STEPS, STEPS_PER_BEAT } from '../../constants/limits';
-import { PRESETS, createPattern } from '../../constants/presets';
+import { PRESETS } from '../../constants/presets';
 import type { EditSong } from '../../hooks/useSong';
 import { downloadFile } from '../../lib/download';
 import { patternsToMidi } from '../../lib/midi';
@@ -19,6 +19,7 @@ interface TransportProps {
   song: Song;
   isSongMode: boolean;
   edit: EditSong;
+  onLoadBeat: (beatId: string) => void;
   metronome: boolean;
   onToggleMetronome: () => void;
   /** Missing when the browser can't install the app, or already has */
@@ -32,6 +33,7 @@ const Transport = ({
   song,
   isSongMode,
   edit,
+  onLoadBeat,
   metronome,
   onToggleMetronome,
   onInstall,
@@ -84,7 +86,7 @@ const Transport = ({
           options={PRESETS}
           value={pattern.beatId}
           isEdited={isEdited}
-          onChange={(id) => edit({ type: 'load', pattern: createPattern(id) })}
+          onChange={onLoadBeat}
         />
         <Button
           pressed={humanise}

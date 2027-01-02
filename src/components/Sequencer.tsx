@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { MAX_TRACKS, STEPS_PER_BAR } from '../constants/limits';
+import { createPattern } from '../constants/presets';
 import { useDrumEngine } from '../hooks/useDrumEngine';
 import { useInstall } from '../hooks/useInstall';
 import { useSong } from '../hooks/useSong';
@@ -158,6 +159,10 @@ const Sequencer = () => {
             song={song}
             isSongMode={isSongMode}
             edit={edit}
+            onLoadBeat={(beatId) => {
+              edit({ type: 'load', pattern: createPattern(beatId) });
+              setSelectedBar(0);
+            }}
             metronome={metronome}
             onToggleMetronome={toggleMetronome}
             onInstall={install}
