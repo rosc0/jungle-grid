@@ -1,4 +1,5 @@
 import { LEVEL_RANGE, MAX_BPM, MAX_ENTRIES, MAX_NAME_LENGTH, MAX_PARTS, MAX_STEPS, MAX_TIMES, MAX_TRACKS, MIN_BPM, MIN_STEPS, PITCH_RANGE } from '../constants/limits.ts';
+import { PRESETS } from '../constants/presets.ts';
 import { SAMPLES } from '../constants/samples.ts';
 import { clamp } from './pattern.ts';
 import { createSong, matchKit } from './song.ts';
@@ -57,6 +58,7 @@ export const toPattern = (data: unknown): Pattern | null => {
     tracks,
     bass: toBass(data.bass),
     keys: toKeys(data.keys),
+    beatId: Object.keys(PRESETS).find((id) => id === data.beatId) ?? null,
   };
 };
 

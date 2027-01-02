@@ -1,0 +1,107 @@
+.dialog {
+  --px: 4px;
+  width: min(640px, calc(100vw - 24px));
+  max-width: none;
+  max-height: none;
+  margin: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--moon);
+}
+
+.dialog::backdrop {
+  background: rgb(10 38 32 / 0.8);
+}
+
+.content {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  max-height: min(720px, calc(100vh - 48px));
+  /* Leaves room for a phone browser's toolbars, where that's understood. */
+  max-height: min(720px, calc(100dvh - 48px));
+  background: var(--forest-700);
+  clip-path: var(--notched);
+}
+
+.title {
+  margin: 0;
+  padding: 16px 20px 12px;
+  font-size: 20px;
+}
+
+.sounds {
+  display: grid;
+  gap: 20px;
+  padding: 16px 20px 20px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--forest-800);
+}
+
+.kit {
+  margin: 0;
+  color: var(--mango);
+  font-size: 17px;
+}
+
+.family {
+  margin-top: 10px;
+}
+
+.family h4 {
+  margin: 0 0 4px;
+  color: var(--leaf);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.family h4::first-letter {
+  text-transform: uppercase;
+}
+
+.tiles {
+  --px: 3px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+  gap: var(--px);
+}
+
+.tiles .tile {
+  min-width: 0;
+  padding-inline: 6px;
+}
+
+.actions {
+  --px: 3px;
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 12px 20px 16px;
+}
+
+.actions button {
+  min-width: 104px;
+}
+
+@media (max-width: 760px) {
+  .title {
+    padding-inline: 16px;
+  }
+
+  .sounds {
+    padding-inline: 16px;
+  }
+
+  .tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .actions {
+    padding-inline: 16px;
+  }
+
+  .actions button {
+    flex: 1;
+  }
+}

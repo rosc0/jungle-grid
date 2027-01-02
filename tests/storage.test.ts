@@ -25,7 +25,7 @@ test('a beat saved before songs and bass existed becomes the first part', () => 
   const { bpm, swing, length, tracks } = createPattern('halfTime');
   const saved = JSON.stringify({ bpm, swing, length, tracks });
   stored.set(OLD_KEY, saved);
-  assert.deepEqual(loadSong(), createSong(createPattern('halfTime')));
+  assert.deepEqual(loadSong(), createSong({ ...createPattern('halfTime'), beatId: null }));
   saveSong(createSong(createPattern('empty')));
   assert.equal(stored.get(OLD_KEY), saved);
   assert.deepEqual(loadSong(), createSong(createPattern('empty')));

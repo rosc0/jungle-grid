@@ -12,12 +12,14 @@ import type { BassNote, Brush, KeysNote, Track } from '../types/sequencer';
 import Dock from './controls/Dock';
 import Transport from './controls/Transport';
 import JamPads from './jam/JamPads';
+import { spareTrack } from './jam/pads';
 import JungleScene from './scene/JungleScene';
 import styles from './Sequencer.module.css';
 import SongPanel from './song/SongPanel';
 import BassTrack from './synth/BassTrack';
 import KeysTrack from './synth/KeysTrack';
 import BarTabs from './tracks/BarTabs';
+import SoundPicker from './tracks/SoundPicker';
 import TrackRow from './tracks/TrackRow';
 import Button from './ui/Button';
 import Icon from './ui/Icon';
@@ -56,6 +58,7 @@ const Sequencer = () => {
   const [selectedBar, setSelectedBar] = useState(0);
   const [fillVariant, setFillVariant] = useState(0);
   const [isLinkWarningOpen, setIsLinkWarningOpen] = useState(isLinkDamaged);
+  const [isAdding, setIsAdding] = useState(false);
   const grid = useRef<HTMLDivElement>(null);
 
   const { tracks, length } = pattern;
@@ -230,11 +233,24 @@ const Sequencer = () => {
           <Button
             className={styles.add}
             disabled={tracks.length >= MAX_TRACKS}
-            onClick={() => edit({ type: 'addTrack', newId: createId() })}
+            aria-haspopup='dialog'
+            onClick={() => setIsAdding(true)}
           >
             <Icon name='plus' size={12} />
             Add track
           </Button>
+          {isAdding && (
+            <SoundPicker
+              title='Sound for the new track'
+              value={null}
+              onHear={(sampleId) => preview(spareTrack(sampleId))}
+              onChoose={(sampleId) => {
+                edit({ type: 'addTrack', newId: createId(), sampleId });
+                setIsAdding(false);
+              }}
+              onClose={() => setIsAdding(false)}
+            />
+          )}
         </div>
       </main>
     </>

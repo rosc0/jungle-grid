@@ -1,7 +1,8 @@
-import { BASS_KNOBS, DEFAULT_BASS_SOUND, NOTE_COUNT, NOTE_NAMES } from '../constants/bass.ts';
+import { BASS_KNOBS, BASS_SOUNDS, DEFAULT_BASS_SOUND, NOTE_COUNT, NOTE_NAMES } from '../constants/bass.ts';
 import type { KnobSpec } from '../constants/bass.ts';
-import { CHORDS, DEFAULT_KEYS_SOUND, KEYS_KNOBS } from '../constants/keys.ts';
+import { CHORDS, DEFAULT_KEYS_SOUND, KEYS_KNOBS, KEYS_SOUNDS } from '../constants/keys.ts';
 import { MAX_STEPS } from '../constants/limits.ts';
+import { isEqual } from './isEqual.ts';
 import type { Bass, BassNote, BassStep, Chord, Keys, KeysNote, KeysStep, NoteStep } from '../types/sequencer.ts';
 
 export const isNote = <Note extends object>(step: NoteStep<Note>): step is Note =>
@@ -15,16 +16,18 @@ export const withoutNotes = <T extends Bass | Keys>(synth: T): T => ({
   steps: emptySteps(),
 });
 
-export const createBass = (steps: BassStep[] = emptySteps(), sound = DEFAULT_BASS_SOUND): Bass => ({
+export const createBass = (steps: BassStep[] = emptySteps(), soundId = 'reese'): Bass => ({
   steps,
-  sound: { ...sound },
+  sound: { ...BASS_SOUNDS[soundId].sound },
+  soundId,
   muted: false,
   soloed: false,
 });
 
-export const createKeys = (steps: KeysStep[] = emptySteps(), sound = DEFAULT_KEYS_SOUND): Keys => ({
+export const createKeys = (steps: KeysStep[] = emptySteps(), soundId = 'suitcase'): Keys => ({
   steps,
-  sound: { ...sound },
+  sound: { ...KEYS_SOUNDS[soundId].sound },
+  soundId,
   muted: false,
   soloed: false,
 });
@@ -136,20 +139,30 @@ const toSwitches = (data: Record<string, unknown>) => ({
   soloed: data.soloed === true,
 });
 
+/** Beats saved before this was remembered are recognised by their knobs. */
+const toSoundId = (id: unknown, sound: object, sounds: Record<string, { sound: object }>) =>
+  Object.keys(sounds).find((known) => known === id) ??
+  Object.keys(sounds).find((known) => isEqual(sounds[known].sound, sound)) ??
+  null;
+
 export const toBass = (data: unknown): Bass => {
   if (!isRecord(data)) return createBass();
+  const sound = toSound(data.sound, BASS_KNOBS, DEFAULT_BASS_SOUND);
   return {
     steps: toSteps(data.steps, (note, { slide }) => ({ note, slide: slide === true })),
-    sound: toSound(data.sound, BASS_KNOBS, DEFAULT_BASS_SOUND),
+    sound,
+    soundId: toSoundId(data.soundId, sound, BASS_SOUNDS),
     ...toSwitches(data),
   };
 };
 
 export const toKeys = (data: unknown): Keys => {
   if (!isRecord(data)) return createKeys();
+  const sound = toSound(data.sound, KEYS_KNOBS, DEFAULT_KEYS_SOUND);
   return {
     steps: toSteps(data.steps, (note, { chord }) => ({ note, chord: isChord(chord) ? chord : 'single' })),
-    sound: toSound(data.sound, KEYS_KNOBS, DEFAULT_KEYS_SOUND),
+    sound,
+    soundId: toSoundId(data.soundId, sound, KEYS_SOUNDS),
     ...toSwitches(data),
   };
 };

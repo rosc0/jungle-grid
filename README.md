@@ -12,7 +12,8 @@ A jungle and drum & bass step sequencer that runs in your browser. Press Play an
 - **Remove bar** takes out the bar on screen and closes the gap.
 - **Fill** ends the bar on screen with a drum fill. Press it again for a different one.
 - **Humanise** plays each hit slightly late and uneven, a bit differently every time round.
-- **Shape each track** with mute, solo, pitch and level. Open its settings to change the sound (28 from the Amen break and 17 grumpier ones), name or colour, or to duplicate or delete it.
+- **Shape each track** with mute, solo, pitch and level. Open its settings to change the sound, name or colour, or to duplicate or delete it.
+- **Pick sounds by ear:** the sound pop-up has 28 from the Amen break and 17 grumpier ones. Tap any to hear it, then press OK to use it. **Add track** opens it too.
 - **Play the bass:** pick a note, then tap a step for a short one or drag for a long one. Tap a note to change its pitch, or again to remove it. **Slide** glides in from the note before.
 - **Shape the bass** with Detune, Motion, Dirt, Filter, Reso, Wobble, Vary (each note comes out different), Glide, Sub and Duck (dips under the kick). Or start from one of five sounds.
 - **Add chords and melody** with the Rhodes, an electric piano. It works like the bass, and each note can be a chord such as Minor 9. Shape it with Tone, Bell, Drive, Tremolo, Ring, Echo and Space.

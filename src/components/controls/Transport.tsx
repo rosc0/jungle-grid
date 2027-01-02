@@ -1,13 +1,15 @@
+import { useMemo } from 'react';
 import { MAX_BPM, MAX_STEPS, MIN_BPM, MIN_STEPS, STEPS_PER_BEAT } from '../../constants/limits';
 import { PRESETS, createPattern } from '../../constants/presets';
 import type { EditSong } from '../../hooks/useSong';
 import { downloadFile } from '../../lib/download';
 import { patternsToMidi } from '../../lib/midi';
 import { toShareHash } from '../../lib/shareLink';
-import { songSections } from '../../lib/song';
+import { isBeatEdited, songSections } from '../../lib/song';
 import type { Pattern, Song } from '../../types/sequencer';
 import Button from '../ui/Button';
 import NumberField from '../ui/NumberField';
+import PresetSelect from '../ui/PresetSelect';
 import ShareButton from './ShareButton';
 import styles from './Transport.module.css';
 
@@ -36,6 +38,7 @@ const Transport = ({
   onJam,
 }: TransportProps) => {
   const { bpm, swing, humanise, length } = pattern;
+  const isEdited = useMemo(() => isBeatEdited(song), [song]);
 
   const exportMidi = () => {
     const patterns = isSongMode
@@ -74,24 +77,15 @@ const Transport = ({
       </div>
 
       <div className={styles.actions}>
-        {/* Works like a menu: it loads the pattern, then shows its label again. */}
-        <select
-          className={styles.preset}
-          aria-label='Load a beat'
-          value=''
-          onChange={(event) =>
-            edit({ type: 'load', pattern: createPattern(event.target.value) })
-          }
-        >
-          <option value='' disabled>
-            Load a beat
-          </option>
-          {Object.entries(PRESETS).map(([id, { name }]) => (
-            <option key={id} value={id}>
-              {name}
-            </option>
-          ))}
-        </select>
+        <PresetSelect
+          className={styles.beat}
+          label='Load a beat'
+          placeholder='Load a beat'
+          options={PRESETS}
+          value={pattern.beatId}
+          isEdited={isEdited}
+          onChange={(id) => edit({ type: 'load', pattern: createPattern(id) })}
+        />
         <Button
           pressed={humanise}
           title='Play slightly late and uneven, like a person would'

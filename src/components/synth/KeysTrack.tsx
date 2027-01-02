@@ -55,6 +55,7 @@ const KeysTrack = ({ keys, isAudible, isPlaying, bar, length, edit, onPreview }:
       soloed={keys.soloed}
       isAudible={isAudible}
       sound={keys.sound}
+      soundId={keys.soundId}
       knobs={KEYS_KNOBS}
       rowKnobs={ROW_KNOBS}
       defaults={DEFAULT_KEYS_SOUND}
@@ -82,7 +83,7 @@ const KeysTrack = ({ keys, isAudible, isPlaying, bar, length, edit, onPreview }:
           onChange={(note) => change({ ...brush, note })}
         >
           <select
-            className={styles.preset}
+            className={styles.chord}
             aria-label='Chord'
             value={brush.chord}
             onChange={(event) => change({ ...brush, chord: event.target.value as Chord })}

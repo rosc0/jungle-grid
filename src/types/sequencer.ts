@@ -73,6 +73,8 @@ export interface Synth<Note, Sound> {
   /** Always MAX_STEPS long, like a track's */
   steps: NoteStep<Note>[];
   sound: Sound;
+  /** The ready-made sound it started from */
+  soundId: string | null;
   muted: boolean;
   soloed: boolean;
 }
@@ -97,6 +99,8 @@ export interface Pattern {
   bass: Bass;
   /** The Rhodes */
   keys: Keys;
+  /** The starter beat it came from */
+  beatId: string | null;
 }
 
 /** A pattern with a name. Every part of a song shares one kit, tempo and bass sound. */

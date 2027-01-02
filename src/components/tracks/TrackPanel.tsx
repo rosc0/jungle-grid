@@ -1,21 +1,12 @@
-import { useId } from 'react';
-import { FAMILY_LABELS, KIT_LABELS, SAMPLES } from '../../constants/samples';
-import type { Kit, SampleFamily } from '../../constants/samples';
+import { useId, useState } from 'react';
+import { SAMPLES } from '../../constants/samples';
 import type { EditSong } from '../../hooks/useSong';
 import { createId } from '../../lib/createId';
 import type { Track } from '../../types/sequencer';
 import Button from '../ui/Button';
+import Icon from '../ui/Icon';
+import SoundPicker from './SoundPicker';
 import styles from './TrackPanel.module.css';
-
-/** Menus can't nest, so each heading names the kit and the kind: "Amen break: kicks". */
-const SOUND_GROUPS = (Object.keys(KIT_LABELS) as Kit[]).flatMap((kit) =>
-  (Object.keys(FAMILY_LABELS) as SampleFamily[]).map((family) => ({
-    label: `${KIT_LABELS[kit]}: ${FAMILY_LABELS[family]}`,
-    samples: Object.entries(SAMPLES).filter(
-      ([, sample]) => sample.kit === kit && sample.family === family
-    ),
-  }))
-);
 
 interface TrackPanelProps {
   track: Track;
@@ -28,6 +19,7 @@ interface TrackPanelProps {
 /** Settings you change now and then: sound, name, colour, duplicate and delete. */
 const TrackPanel = ({ track, canRemove, canDuplicate, edit, onPreview }: TrackPanelProps) => {
   const id = useId();
+  const [isPicking, setIsPicking] = useState(false);
 
   /** Changes to the same field merge into one undo step. */
   const update = (patch: Partial<Pick<Track, 'name' | 'sampleId' | 'color'>>) =>
@@ -39,26 +31,31 @@ const TrackPanel = ({ track, canRemove, canDuplicate, edit, onPreview }: TrackPa
   return (
     <div className={styles.panel}>
       <div className={styles.field}>
-        <label htmlFor={`${id}-sound`}>Sound</label>
-        <select
-          id={`${id}-sound`}
-          value={track.sampleId}
-          onChange={(event) => {
-            const sampleId = event.target.value;
-            update({ sampleId });
-            onPreview({ ...track, sampleId });
-          }}
+        <span id={`${id}-sound`} className={styles.label}>
+          Sound
+        </span>
+        <Button
+          className={styles.sound}
+          aria-labelledby={`${id}-sound ${id}-choice`}
+          aria-haspopup='dialog'
+          onClick={() => setIsPicking(true)}
         >
-          {SOUND_GROUPS.map(({ label, samples }) => (
-            <optgroup key={label} label={label}>
-              {samples.map(([sampleId, sample]) => (
-                <option key={sampleId} value={sampleId}>
-                  {sample.label}
-                </option>
-              ))}
-            </optgroup>
-          ))}
-        </select>
+          <span id={`${id}-choice`}>{SAMPLES[track.sampleId].label}</span>
+          <Icon name='tune' size={12} />
+        </Button>
+        {isPicking && (
+          <SoundPicker
+            title={`Sound for ${track.name || 'this track'}`}
+            value={track.sampleId}
+            // Its own channel, so trying sounds doesn't cut off the loop.
+            onHear={(sampleId) => onPreview({ ...track, id: 'audition', sampleId })}
+            onChoose={(sampleId) => {
+              if (sampleId !== track.sampleId) update({ sampleId });
+              setIsPicking(false);
+            }}
+            onClose={() => setIsPicking(false)}
+          />
+        )}
       </div>
       <div className={styles.field}>
         <label htmlFor={`${id}-name`}>Name</label>

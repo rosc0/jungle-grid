@@ -44,6 +44,7 @@ const BassTrack = ({ bass, isAudible, isPlaying, bar, length, edit, onPreview }:
       soloed={bass.soloed}
       isAudible={isAudible}
       sound={bass.sound}
+      soundId={bass.soundId}
       knobs={BASS_KNOBS}
       rowKnobs={ROW_KNOBS}
       defaults={DEFAULT_BASS_SOUND}
