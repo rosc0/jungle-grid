@@ -1,4 +1,15 @@
 /* Jungle Grid design tokens and base styles. Components own the rest in CSS modules. */
+
+/* Arial, resized to match DM Sans so that nothing shifts when the real font arrives. */
+@font-face {
+  font-family: 'DM Sans Fallback';
+  src: local('Arial');
+  ascent-override: 94.9%;
+  descent-override: 29.66%;
+  line-gap-override: 0%;
+  size-adjust: 104.53%;
+}
+
 :root {
   --forest-900: #0c3029;
   --forest-800: #124138;
@@ -35,7 +46,7 @@ body {
   margin: 0;
   background: var(--forest-800);
   color: var(--moon);
-  font-family: var(--font-body), system-ui, sans-serif;
+  font-family: 'DM Sans Variable', 'DM Sans Fallback', system-ui, sans-serif;
   font-size: 15px;
   line-height: 1.4;
   -webkit-tap-highlight-color: transparent;

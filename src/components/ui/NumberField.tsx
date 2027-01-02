@@ -1,5 +1,3 @@
-'use client';
-
 import { useId, useState } from 'react';
 import { clamp } from '../../lib/pattern';
 import Icon from './Icon';

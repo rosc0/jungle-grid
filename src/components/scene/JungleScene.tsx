@@ -1,5 +1,3 @@
-'use client';
-
 import { useEffect, useRef } from 'react';
 import type { DrumEngine } from '../../audio/DrumEngine';
 import { FIREFLY_GROUPS, createJungle, drawJungle } from './jungle';

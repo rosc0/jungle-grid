@@ -1,6 +1,4 @@
-'use client';
-
-import { useCallback, useEffect, useReducer, useState } from 'react';
+import { useCallback, useEffect, useReducer } from 'react';
 import { createPattern } from '../constants/presets';
 import { createHistory, historyReducer } from '../lib/history';
 import type { PatternAction } from '../lib/pattern';
@@ -14,20 +12,11 @@ export type EditPattern = (action: PatternAction, gesture?: string) => void;
 /** The pattern being edited, with undo, redo and autosave. */
 export const usePattern = () => {
   const [history, dispatch] = useReducer(historyReducer, undefined, () =>
-    createHistory(createPattern())
+    createHistory(loadPattern() ?? createPattern())
   );
-  const [isRestored, setIsRestored] = useState(false);
-
-  // Restore after mounting, so the first render matches the prebuilt HTML.
-  useEffect(() => {
-    const saved = loadPattern();
-    if (saved) dispatch({ type: 'restore', pattern: saved });
-    setIsRestored(true);
-  }, []);
 
   const pattern = history.present;
   useEffect(() => {
-    if (!isRestored) return;
     const save = () => savePattern(pattern);
     const timer = setTimeout(save, SAVE_DELAY_MS);
     // Don't lose the last edit if the page closes before the timer fires.
@@ -36,7 +25,7 @@ export const usePattern = () => {
       clearTimeout(timer);
       window.removeEventListener('pagehide', save);
     };
-  }, [pattern, isRestored]);
+  }, [pattern]);
 
   const edit: EditPattern = useCallback((action, gesture) => {
     dispatch({ type: 'edit', action, gesture });

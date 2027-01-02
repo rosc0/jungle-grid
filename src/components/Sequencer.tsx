@@ -1,5 +1,3 @@
-'use client';
-
 import { useCallback, useRef, useState } from 'react';
 import { MAX_TRACKS, STEPS_PER_BAR } from '../constants/limits';
 import { useDrumEngine } from '../hooks/useDrumEngine';
