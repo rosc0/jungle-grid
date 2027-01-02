@@ -1,16 +1,19 @@
-import { useEffect, useRef } from 'react';
 import type { DrumEngine } from '../../audio/DrumEngine';
 import { MAX_STEPS, STEPS_PER_BAR } from '../../constants/limits';
+import { useSectionMarker } from '../../hooks/useSectionMarker';
 import Button from '../ui/Button';
 import styles from './BarTabs.module.css';
 
 interface BarTabsProps {
   engine: DrumEngine;
   isPlaying: boolean;
+  /** The part on screen */
+  partId: string;
   length: number;
   bar: number;
   onBarChange: (bar: number) => void;
   onRepeat: () => void;
+  onRemoveBar: () => void;
   canFill: boolean;
   onFill: () => void;
 }
@@ -19,30 +22,19 @@ interface BarTabsProps {
 const BarTabs = ({
   engine,
   isPlaying,
+  partId,
   length,
   bar,
   onBarChange,
   onRepeat,
+  onRemoveBar,
   canFill,
   onFill,
 }: BarTabsProps) => {
-  const tabs = useRef<HTMLDivElement>(null);
   const barCount = Math.ceil(length / STEPS_PER_BAR);
-
-  // Set directly on the page, so a step passing by doesn't re-render anything.
-  useEffect(() => {
-    const mark = (playingBar: number | null) => {
-      for (const [i, tab] of [...(tabs.current?.children ?? [])].entries()) {
-        tab.toggleAttribute('data-playing', i === playingBar);
-      }
-    };
-    if (!isPlaying) return;
-    const unsubscribe = engine.onStep(({ step }) => mark(Math.floor(step / STEPS_PER_BAR)));
-    return () => {
-      unsubscribe();
-      mark(null);
-    };
-  }, [engine, isPlaying]);
+  const tabs = useSectionMarker(engine, isPlaying, (event) =>
+    event.partId === partId ? Math.floor(event.step / STEPS_PER_BAR) : null
+  );
 
   return (
     <div className={styles.bars}>
@@ -67,6 +59,13 @@ const BarTabs = ({
         onClick={onRepeat}
       >
         Repeat ×2
+      </Button>
+      <Button
+        disabled={barCount <= 1}
+        title='Take this bar out and close the gap'
+        onClick={onRemoveBar}
+      >
+        Remove bar
       </Button>
     </div>
   );

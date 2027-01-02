@@ -2,7 +2,7 @@ import { memo, useId, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { LEVEL_RANGE, PITCH_RANGE } from '../../constants/limits';
 import { SAMPLES } from '../../constants/samples';
-import type { EditPattern } from '../../hooks/usePattern';
+import type { EditSong } from '../../hooks/useSong';
 import type { Brush, Track } from '../../types/sequencer';
 import Button from '../ui/Button';
 import Icon from '../ui/Icon';
@@ -20,7 +20,7 @@ interface TrackRowProps {
   brush: Brush;
   canRemove: boolean;
   canDuplicate: boolean;
-  edit: EditPattern;
+  edit: EditSong;
   /** Plays the track's sound, whether or not the loop is running */
   onPreview: (track: Track) => void;
   /** Plays the track's sound only while the loop is stopped */

@@ -1,27 +1,48 @@
 import { MAX_BPM, MAX_STEPS, MIN_BPM, MIN_STEPS, STEPS_PER_BEAT } from '../../constants/limits';
 import { PRESETS, createPattern } from '../../constants/presets';
-import type { EditPattern } from '../../hooks/usePattern';
+import type { EditSong } from '../../hooks/useSong';
 import { downloadFile } from '../../lib/download';
-import { patternToMidi } from '../../lib/midi';
+import { patternsToMidi } from '../../lib/midi';
 import { toShareHash } from '../../lib/shareLink';
-import type { Pattern } from '../../types/sequencer';
+import { songSections } from '../../lib/song';
+import type { Pattern, Song } from '../../types/sequencer';
 import Button from '../ui/Button';
 import NumberField from '../ui/NumberField';
 import ShareButton from './ShareButton';
 import styles from './Transport.module.css';
 
 interface TransportProps {
+  /** The part on screen */
   pattern: Pattern;
-  edit: EditPattern;
+  song: Song;
+  isSongMode: boolean;
+  edit: EditSong;
   metronome: boolean;
   onToggleMetronome: () => void;
   /** Missing when the browser can't install the app, or already has */
   onInstall: (() => void) | null;
+  onJam: () => void;
 }
 
 /** Settings and actions for the whole pattern. */
-const Transport = ({ pattern, edit, metronome, onToggleMetronome, onInstall }: TransportProps) => {
+const Transport = ({
+  pattern,
+  song,
+  isSongMode,
+  edit,
+  metronome,
+  onToggleMetronome,
+  onInstall,
+  onJam,
+}: TransportProps) => {
   const { bpm, swing, humanise, length } = pattern;
+
+  const exportMidi = () => {
+    const patterns = isSongMode
+      ? songSections(song).flatMap((section) => Array<Pattern>(section.times).fill(section.pattern))
+      : [pattern];
+    downloadFile(patternsToMidi(patterns), 'jungle-grid.mid', 'audio/midi');
+  };
 
   return (
     <div className={styles.transport}>
@@ -82,12 +103,11 @@ const Transport = ({ pattern, edit, metronome, onToggleMetronome, onInstall }: T
           Metronome
         </Button>
         <Button onClick={() => edit({ type: 'clearSteps' })}>Clear steps</Button>
-        <Button
-          onClick={() => downloadFile(patternToMidi(pattern), 'jungle-grid.mid', 'audio/midi')}
-        >
-          Export MIDI
+        <Button onClick={exportMidi}>Export MIDI</Button>
+        <ShareButton getHash={() => toShareHash(song)} />
+        <Button title='Play along on big animal pads' onClick={onJam}>
+          Jam
         </Button>
-        <ShareButton getHash={() => toShareHash(pattern)} />
         {onInstall && <Button onClick={onInstall}>Install app</Button>}
       </div>
     </div>

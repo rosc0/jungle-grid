@@ -1,9 +1,13 @@
-import { LEVEL_RANGE, MAX_BPM, MAX_STEPS, MAX_TRACKS, MIN_BPM, MIN_STEPS, PITCH_RANGE } from '../constants/limits.ts';
+import { LEVEL_RANGE, MAX_BPM, MAX_ENTRIES, MAX_NAME_LENGTH, MAX_PARTS, MAX_STEPS, MAX_TIMES, MAX_TRACKS, MIN_BPM, MIN_STEPS, PITCH_RANGE } from '../constants/limits.ts';
 import { SAMPLES } from '../constants/samples.ts';
 import { clamp } from './pattern.ts';
-import type { Pattern, StepKind, Track } from '../types/sequencer.ts';
+import { createSong, matchKit } from './song.ts';
+import { toBass, toKeys } from './synth.ts';
+import type { Part, Pattern, Song, StepKind, Track } from '../types/sequencer.ts';
 
-const STORAGE_KEY = 'jungle-grid:pattern:v1';
+const SONG_KEY = 'jungle-grid:song:v1';
+/** Where beats were saved before there were songs. Only read, and never changed. */
+const OLD_PATTERN_KEY = 'jungle-grid:pattern:v1';
 const KINDS: StepKind[] = ['off', 'hit', 'ghost', 'roll'];
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -15,8 +19,8 @@ const hasSample = (id: string) => Object.prototype.hasOwnProperty.call(SAMPLES, 
 const toNumber = (value: unknown, min: number, max: number, fallback: number) =>
   typeof value === 'number' && Number.isFinite(value) ? clamp(value, min, max) : fallback;
 
-const isFirstWithId = (track: Track, i: number, tracks: Track[]) =>
-  tracks.findIndex(({ id }) => id === track.id) === i;
+const isFirstWithId = <T extends { id: string }>(item: T, i: number, items: T[]) =>
+  items.findIndex(({ id }) => id === item.id) === i;
 
 const parseTrack = (data: unknown): Track | null => {
   if (!isRecord(data) || typeof data.id !== 'string') return null;
@@ -51,30 +55,74 @@ export const toPattern = (data: unknown): Pattern | null => {
     humanise: data.humanise === true,
     length: Math.round(toNumber(data.length, MIN_STEPS, MAX_STEPS, 16)),
     tracks,
+    bass: toBass(data.bass),
+    keys: toKeys(data.keys),
   };
 };
 
-/** Rebuild a pattern from saved JSON. Returns null if there is nothing usable in it. */
-export const parsePattern = (json: string): Pattern | null => {
+const parsePart = (data: unknown): Part | null => {
+  if (!isRecord(data) || typeof data.id !== 'string') return null;
+  const pattern = toPattern(data.pattern);
+  if (!pattern) return null;
+  const name = typeof data.name === 'string' ? data.name.slice(0, MAX_NAME_LENGTH) : 'Part';
+  return { id: data.id, name, pattern };
+};
+
+/** Check and repair a whole song. Returns null if there is nothing usable in it. */
+export const toSong = (data: unknown): Song | null => {
+  if (!isRecord(data) || !Array.isArray(data.parts)) return null;
+  const parts = data.parts
+    .map(parsePart)
+    .filter((part): part is Part => part !== null)
+    .filter(isFirstWithId)
+    .slice(0, MAX_PARTS);
+  if (parts.length === 0) return null;
+
+  const order = (Array.isArray(data.order) ? data.order : [])
+    .filter(isRecord)
+    .filter(({ id, partId }) => typeof id === 'string' && parts.some((part) => part.id === partId))
+    .map(({ id, partId, times }) => ({
+      id: String(id),
+      partId: String(partId),
+      times: Math.round(toNumber(times, 1, MAX_TIMES, 1)),
+    }))
+    .filter(isFirstWithId)
+    .slice(0, MAX_ENTRIES);
+
+  const [first] = parts;
+  return {
+    // Parts are meant to share a kit, so make sure that they do.
+    parts: parts.map((part) =>
+      part === first ? part : { ...part, pattern: matchKit(part.pattern, first.pattern) }
+    ),
+    activeId: parts.find(({ id }) => id === data.activeId)?.id ?? first.id,
+    order: order.length > 0 ? order : [{ id: 'entry-a', partId: first.id, times: 1 }],
+  };
+};
+
+const parseJson = (json: string | null): unknown => {
   try {
-    return toPattern(JSON.parse(json));
+    return JSON.parse(json ?? 'null');
   } catch {
     return null;
   }
 };
 
-export const savePattern = (pattern: Pattern) => {
+export const saveSong = (song: Song) => {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(pattern));
+    localStorage.setItem(SONG_KEY, JSON.stringify(song));
   } catch {
     // Storage can be full or blocked (private browsing). The app works without it.
   }
 };
 
-export const loadPattern = (): Pattern | null => {
+/** The saved song, or a beat saved by an earlier version as the first part of a new one. */
+export const loadSong = (): Song | null => {
   try {
-    const json = localStorage.getItem(STORAGE_KEY);
-    return json ? parsePattern(json) : null;
+    const song = toSong(parseJson(localStorage.getItem(SONG_KEY)));
+    if (song) return song;
+    const pattern = toPattern(parseJson(localStorage.getItem(OLD_PATTERN_KEY)));
+    return pattern && createSong(pattern);
   } catch {
     return null;
   }

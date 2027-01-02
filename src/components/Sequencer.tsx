@@ -1,27 +1,33 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { MAX_TRACKS, STEPS_PER_BAR } from '../constants/limits';
 import { useDrumEngine } from '../hooks/useDrumEngine';
 import { useInstall } from '../hooks/useInstall';
-import { usePattern } from '../hooks/usePattern';
+import { useSong } from '../hooks/useSong';
 import { usePlayhead } from '../hooks/usePlayhead';
 import { useShortcuts } from '../hooks/useShortcuts';
 import { createId } from '../lib/createId';
-import { audibleTracks, canFill } from '../lib/pattern';
-import type { Brush, Track } from '../types/sequencer';
+import { audibleTracks, canFill, isSynthAudible } from '../lib/pattern';
+import { activePart, songSections } from '../lib/song';
+import type { BassNote, Brush, KeysNote, Track } from '../types/sequencer';
 import Dock from './controls/Dock';
 import Transport from './controls/Transport';
+import JamPads from './jam/JamPads';
 import JungleScene from './scene/JungleScene';
 import styles from './Sequencer.module.css';
+import SongPanel from './song/SongPanel';
+import BassTrack from './synth/BassTrack';
+import KeysTrack from './synth/KeysTrack';
 import BarTabs from './tracks/BarTabs';
 import TrackRow from './tracks/TrackRow';
 import Button from './ui/Button';
 import Icon from './ui/Icon';
 
-/** The whole app: wires the pattern and the audio engine to the controls. */
+/** The whole app: wires the song and the audio engine to the controls. */
 const Sequencer = () => {
   const {
-    pattern,
+    song,
     edit,
+    selectPart,
     undo,
     redo,
     canUndo,
@@ -30,10 +36,22 @@ const Sequencer = () => {
     keepShared,
     leaveShared,
     isLinkDamaged,
-  } = usePattern();
+  } = useSong();
+  const part = activePart(song);
+  const { pattern } = part;
+  const hasManyParts = song.parts.length > 1;
+  const [wantsSong, setWantsSong] = useState(hasManyParts);
+  const isSongMode = wantsSong && hasManyParts;
+  const sections = useMemo(() => {
+    if (isSongMode) return songSections(song);
+    const { id, pattern: loop } = activePart(song);
+    return [{ partId: id, pattern: loop, times: 1 }];
+  }, [isSongMode, song]);
+
+  const [isJamming, setIsJamming] = useState(false);
   const install = useInstall();
   const { engine, isPlaying, togglePlay, metronome, toggleMetronome, error, dismissError } =
-    useDrumEngine(pattern);
+    useDrumEngine(sections);
   const [brush, setBrush] = useState<Brush>('hit');
   const [selectedBar, setSelectedBar] = useState(0);
   const [fillVariant, setFillVariant] = useState(0);
@@ -41,11 +59,11 @@ const Sequencer = () => {
   const grid = useRef<HTMLDivElement>(null);
 
   const { tracks, length } = pattern;
-  const audibleIds = new Set(audibleTracks(tracks).map((track) => track.id));
+  const audibleIds = new Set(audibleTracks(pattern).map((track) => track.id));
   // The selected bar disappears if the pattern gets shorter.
   const bar = Math.min(selectedBar, Math.ceil(length / STEPS_PER_BAR) - 1);
 
-  usePlayhead(grid, engine, isPlaying);
+  usePlayhead(grid, engine, isPlaying, part.id);
   useShortcuts({ onPlayStop: togglePlay, onUndo: undo, onRedo: redo });
 
   const preview = useCallback(
@@ -61,9 +79,28 @@ const Sequencer = () => {
     [isPlaying, preview]
   );
 
+  const previewBass = useCallback(
+    (note: BassNote) => {
+      engine.previewBass(note).catch((cause) => console.error('Could not play bass:', cause));
+    },
+    [engine]
+  );
+
+  const previewKeys = useCallback(
+    (note: KeysNote) => {
+      engine.previewKeys(note).catch((cause) => console.error('Could not play keys:', cause));
+    },
+    [engine]
+  );
+
   return (
     <>
-      <JungleScene engine={engine} isPlaying={isPlaying} />
+      <JungleScene
+        engine={engine}
+        pattern={pattern}
+        isPlaying={isPlaying}
+        isJamming={isJamming}
+      />
 
       <main className={styles.main}>
         <Dock
@@ -100,55 +137,105 @@ const Sequencer = () => {
           )}
         </div>
 
-        <Transport
-          pattern={pattern}
-          edit={edit}
-          metronome={metronome}
-          onToggleMetronome={toggleMetronome}
-          onInstall={install}
-        />
+        {isJamming && (
+          <JamPads
+            engine={engine}
+            pattern={pattern}
+            partId={part.id}
+            isPlaying={isPlaying}
+            edit={edit}
+            onClose={() => setIsJamming(false)}
+          />
+        )}
 
-        <BarTabs
-          engine={engine}
-          isPlaying={isPlaying}
-          length={length}
-          bar={bar}
-          onBarChange={setSelectedBar}
-          onRepeat={() => edit({ type: 'repeat' })}
-          canFill={canFill(pattern)}
-          onFill={() => {
-            // Trying several fills in a row undoes in one go.
-            edit({ type: 'fill', bar, variant: fillVariant }, `fill-${bar}`);
-            setFillVariant(fillVariant + 1);
-          }}
-        />
+        {/* Hidden rather than removed, so it's as you left it when you come back. */}
+        <div className={styles.editor} hidden={isJamming}>
+          <Transport
+            pattern={pattern}
+            song={song}
+            isSongMode={isSongMode}
+            edit={edit}
+            metronome={metronome}
+            onToggleMetronome={toggleMetronome}
+            onInstall={install}
+            onJam={() => {
+              setIsJamming(true);
+              engine.warmUp().catch((cause) => console.error('Could not start audio:', cause));
+            }}
+          />
 
-        <div ref={grid} className={styles.tracks}>
-          {tracks.map((track) => (
-            <TrackRow
-              key={track.id}
-              track={track}
-              isAudible={audibleIds.has(track.id)}
+          <SongPanel
+            engine={engine}
+            song={song}
+            isPlaying={isPlaying}
+            isSongMode={isSongMode}
+            onSongModeChange={setWantsSong}
+            onSelectPart={selectPart}
+            edit={edit}
+          />
+
+          <BarTabs
+            engine={engine}
+            isPlaying={isPlaying}
+            partId={part.id}
+            length={length}
+            bar={bar}
+            onBarChange={setSelectedBar}
+            onRepeat={() => edit({ type: 'repeat' })}
+            onRemoveBar={() => edit({ type: 'removeBar', bar })}
+            canFill={canFill(pattern)}
+            onFill={() => {
+              // Trying several fills in a row undoes in one go.
+              edit({ type: 'fill', bar, variant: fillVariant }, `fill-${bar}`);
+              setFillVariant(fillVariant + 1);
+            }}
+          />
+
+          <div ref={grid} className={styles.tracks}>
+            {tracks.map((track) => (
+              <TrackRow
+                key={track.id}
+                track={track}
+                isAudible={audibleIds.has(track.id)}
+                bar={bar}
+                length={length}
+                brush={brush}
+                canRemove={tracks.length > 1}
+                canDuplicate={tracks.length < MAX_TRACKS}
+                edit={edit}
+                onPreview={preview}
+                onStepAdded={previewIfStopped}
+              />
+            ))}
+            <BassTrack
+              bass={pattern.bass}
+              isAudible={isSynthAudible(pattern, 'bass')}
+              isPlaying={isPlaying}
               bar={bar}
               length={length}
-              brush={brush}
-              canRemove={tracks.length > 1}
-              canDuplicate={tracks.length < MAX_TRACKS}
               edit={edit}
-              onPreview={preview}
-              onStepAdded={previewIfStopped}
+              onPreview={previewBass}
             />
-          ))}
-        </div>
+            <KeysTrack
+              keys={pattern.keys}
+              isAudible={isSynthAudible(pattern, 'keys')}
+              isPlaying={isPlaying}
+              bar={bar}
+              length={length}
+              edit={edit}
+              onPreview={previewKeys}
+            />
+          </div>
 
-        <Button
-          className={styles.add}
-          disabled={tracks.length >= MAX_TRACKS}
-          onClick={() => edit({ type: 'addTrack', newId: createId() })}
-        >
-          <Icon name='plus' size={12} />
-          Add track
-        </Button>
+          <Button
+            className={styles.add}
+            disabled={tracks.length >= MAX_TRACKS}
+            onClick={() => edit({ type: 'addTrack', newId: createId() })}
+          >
+            <Icon name='plus' size={12} />
+            Add track
+          </Button>
+        </div>
       </main>
     </>
   );

@@ -1,3 +1,6 @@
+import { createBass, createKeys, parseBassLine, parseKeysLine } from '../lib/synth.ts';
+import { BASS_SOUNDS } from './bass.ts';
+import { KEYS_SOUNDS } from './keys.ts';
 import { MAX_STEPS } from './limits.ts';
 import { TRACK_COLORS } from './samples.ts';
 import type { Pattern, StepKind, Track } from '../types/sequencer.ts';
@@ -26,6 +29,12 @@ interface Preset {
    * Spaces are ignored, so steps can be grouped into beats.
    */
   steps: Partial<Record<KitId, string>>;
+  /** Swap any of the starting sounds for others in SAMPLES */
+  sounds?: Partial<Record<KitId, string>>;
+  /** Note names, "-" holds, "." is silent, and "~" slides into the note */
+  bass?: { line: string; sound: keyof typeof BASS_SOUNDS };
+  /** The same, but a chord goes after the note: "F3:min9" */
+  keys?: { line: string; sound: keyof typeof KEYS_SOUNDS };
 }
 
 const SYMBOLS: Record<string, StepKind> = { x: 'hit', o: 'ghost', r: 'roll' };
@@ -65,6 +74,104 @@ export const PRESETS: Record<string, Preset> = {
       'hat-alt': '.o.o .o.o .o.o .o.r',
     },
   },
+  reeseRoller: {
+    name: 'Reese roller',
+    bpm: 174,
+    swing: 0,
+    length: 32,
+    steps: {
+      kick: 'x... .... ..x. ....  x... .... ..x. ..o.',
+      snare: '.... x... .... x...  .... x... .... x...',
+      ghost: '...o ..o. .... ..o.  ...o ..o. .o.. ....',
+      hat: 'x.x. x.x. x.x. x.x.  x.x. x.x. x.x. x.x.',
+      'hat-alt': '.o.o .o.o .o.o .o.r  .o.o .o.o .o.o ....',
+    },
+    bass: {
+      sound: 'reese',
+      line: `F1 - - - - - . . F1 - ~G#1 - - - ~G1 -
+             F1 - - - - - . . C1 - - - ~D#1 - - .`,
+    },
+  },
+  neuroStepper: {
+    name: 'Neuro stepper',
+    bpm: 172,
+    swing: 0,
+    length: 32,
+    steps: {
+      kick: 'x... .... .... ..x.  ..x. .... ..x. ....',
+      snare: '.... x... .... x...  .... x... .... x..o',
+      hat: 'x.o. x.o. x.o. x.o.  x.o. x.o. x.r. x.o.',
+      crash: 'x... .... .... ....  .... .... .... ....',
+    },
+    bass: {
+      sound: 'neuro',
+      line: `F1 - . F1 . . F2 . F1 - - ~G#1 . F1 . .
+             F1 - . D#1 - . F1 . C1 - ~C2 - . F1 ~F2 .`,
+    },
+  },
+  grumpyStepper: {
+    name: 'Grumpy stepper',
+    bpm: 174,
+    swing: 0,
+    length: 32,
+    steps: {
+      kick: 'x... .... ..x. ....  x..x .... ..x. ....',
+      snare: '.... x... .... x...  .... x... .... x...',
+      'snare-alt': '.... .... .... ...o  .... .... .... ..xr',
+      ghost: '.... ...o .o.. ....  .... ...o .o.. ....',
+      hat: 'x.x. x.x. x.x. x.x.  x.x. x.x. x.x. x...',
+      'hat-alt': '.o.o .o.o .o.o .o.o  .o.o .o.o .o.r ....',
+      'open-hat': '.... .... .... ..x.  .... .... .... ....',
+      crash: 'x... .... .... ....  .... .... .... ....',
+    },
+    sounds: {
+      kick: 'grumpyStomp',
+      snare: 'grumpyCrack',
+      'snare-alt': 'grumpyTrashcan',
+      ghost: 'grumpySlap',
+      hat: 'grumpyRust',
+      'hat-alt': 'grumpyTick',
+      'open-hat': 'grumpyOpenRust',
+      crash: 'grumpyTrashCrash',
+    },
+    bass: {
+      sound: 'growl',
+      line: `F1 - - . . . F1 . ~G#1 - . F1 - . . .
+             F1 - . C2 . . D#1 - - . ~F1 - - . . .`,
+    },
+  },
+  deepJungle: {
+    name: 'Deep jungle',
+    bpm: 166,
+    swing: 10,
+    length: 64,
+    steps: {
+      kick: `x.x. .... ..x. ....  x.x. .... ..x. ....
+             x.x. .... ..xx ....  x... ..x. ..x. ....`,
+      snare: `.... x... .... x...  .... x... .... ..x.
+              .... x... .... x...  .... x... .... x..r`,
+      ghost: `.... ...o .o.. ...o  .... ...o .o.. ....
+              .... ...o .o.. ...o  .... ...o .o.. ....`,
+      hat: `x.x. x.x. x.x. x.x.  x.x. x.x. x.x. x.x.
+            x.x. x.x. x.x. x.x.  x.x. x.x. x.x. x...`,
+      crash: `x... .... .... ....  .... .... .... ....
+              .... .... .... ....  .... .... .... ....`,
+    },
+    bass: {
+      sound: 'deep',
+      line: `F1 - - - - - . . . . F1 - - - . .
+             C#1 - - - - - . . . . C#1 - - - . .
+             D#1 - - - - - . . . . D#1 - - - . .
+             C1 - - - - - . . ~D#1 - - - ~E1 - - -`,
+    },
+    keys: {
+      sound: 'deep',
+      line: `F3:min9 - - - - - - - . . C5 - G#4 - - -
+             C#3:maj9 - - - - - - - . . G#4 - F4 - - -
+             D#3:maj9 - - - - - - - . . A#4 - G4 - - -
+             C3:min9 - - - - - - - D#5 - D5 - A#4 - G4 -`,
+    },
+  },
   halfTime: {
     name: 'Half-time',
     bpm: 170,
@@ -100,9 +207,10 @@ export const DEFAULT_PRESET = 'breakbeat';
 
 /** Build a fresh pattern from a preset. */
 export const createPattern = (presetId: string = DEFAULT_PRESET): Pattern => {
-  const { bpm, swing, length, steps } = PRESETS[presetId] ?? PRESETS[DEFAULT_PRESET];
+  const { bpm, swing, length, steps, sounds, bass, keys } = PRESETS[presetId] ?? PRESETS[DEFAULT_PRESET];
   const tracks: Track[] = KIT.map((track, i) => ({
     ...track,
+    sampleId: sounds?.[track.id] ?? track.sampleId,
     steps: parseSteps(steps[track.id]),
     pitch: 0,
     level: 0,
@@ -110,5 +218,13 @@ export const createPattern = (presetId: string = DEFAULT_PRESET): Pattern => {
     soloed: false,
     color: TRACK_COLORS[i],
   }));
-  return { bpm, swing, humanise: false, length, tracks };
+  return {
+    bpm,
+    swing,
+    humanise: false,
+    length,
+    tracks,
+    bass: createBass(parseBassLine(bass?.line), bass && BASS_SOUNDS[bass.sound].sound),
+    keys: createKeys(parseKeysLine(keys?.line), keys && KEYS_SOUNDS[keys.sound].sound),
+  };
 };

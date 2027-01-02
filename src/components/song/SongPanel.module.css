@@ -1,0 +1,68 @@
+.song {
+  display: grid;
+  gap: 8px;
+}
+
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.parts,
+.order,
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--px);
+}
+
+.block {
+  position: relative;
+}
+
+/* Set by useSectionMarker on whatever is being heard. */
+.block[data-playing]::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 4px;
+  background: var(--hibiscus);
+}
+
+.times {
+  opacity: 0.75;
+}
+
+.name {
+  width: 160px;
+  height: 44px;
+  padding: 0 12px;
+  border: 0;
+  background: var(--forest-900);
+  clip-path: var(--notched);
+  font-size: 16px;
+}
+
+.tools {
+  width: 100%;
+}
+
+.count {
+  min-width: 72px;
+  text-align: center;
+  font-weight: 600;
+}
+
+@media (max-width: 760px) {
+  .name {
+    flex: 1 1 120px;
+    min-width: 0;
+  }
+
+  .tools button {
+    padding-inline: 10px;
+  }
+}
