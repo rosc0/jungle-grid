@@ -7,6 +7,7 @@ import { useSong } from '../hooks/useSong';
 import { usePlayhead } from '../hooks/usePlayhead';
 import { useShortcuts } from '../hooks/useShortcuts';
 import { createId } from '../lib/createId';
+import { toPadHabitsUrl } from '../lib/padHabits';
 import { audibleTracks, canFill, isSynthAudible } from '../lib/pattern';
 import { activePart, songSections } from '../lib/song';
 import type { BassNote, Brush, KeysNote, Track } from '../types/sequencer';
@@ -169,6 +170,11 @@ const Sequencer = () => {
             onJam={() => {
               setIsJamming(true);
               engine.warmUp().catch((cause) => console.error('Could not start audio:', cause));
+            }}
+            onPlayAsGame={() => {
+              // Both would be playing at once otherwise.
+              if (isPlaying) togglePlay();
+              window.open(toPadHabitsUrl(song, pattern, isSongMode), '_blank', 'noopener');
             }}
           />
 

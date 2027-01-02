@@ -21,6 +21,7 @@ A jungle and drum & bass step sequencer that runs in your browser. Press Play an
 - **Jam** on eight big animal pads, by touch or with keys 1 to 8. Press Record while the beat plays to write your taps into it.
 - **Export MIDI** to carry on in a DAW. Swing, ghosts, rolls and humanising are included, and muted tracks are left out. In song mode you get the whole song.
 
+- **Play in Pad Habits** opens your beat as a level in [Pad Habits](https://rosc0.github.io/pad-habits/), a finger-drumming game. In song mode you get the whole song.
 - **Share link** puts the whole beat in a web address. Nothing is uploaded. Opening someone's link never replaces your own beat unless you say so.
 
 Your pattern saves itself in the browser, and every edit can be undone.

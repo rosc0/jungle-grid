@@ -25,6 +25,7 @@ interface TransportProps {
   /** Missing when the browser can't install the app, or already has */
   onInstall: (() => void) | null;
   onJam: () => void;
+  onPlayAsGame: () => void;
 }
 
 /** Settings and actions for the whole pattern. */
@@ -38,6 +39,7 @@ const Transport = ({
   onToggleMetronome,
   onInstall,
   onJam,
+  onPlayAsGame,
 }: TransportProps) => {
   const { bpm, swing, humanise, length } = pattern;
   const isEdited = useMemo(() => isBeatEdited(song), [song]);
@@ -103,6 +105,9 @@ const Transport = ({
         <ShareButton getHash={() => toShareHash(song)} />
         <Button title='Play along on big animal pads' onClick={onJam}>
           Jam
+        </Button>
+        <Button title='Opens this beat as a level in a finger-drumming game' onClick={onPlayAsGame}>
+          Play in Pad Habits
         </Button>
         {onInstall && <Button onClick={onInstall}>Install app</Button>}
       </div>
