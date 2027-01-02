@@ -1,6 +1,6 @@
 import { createBass, createKeys, parseBassLine, parseKeysLine } from '../lib/synth.ts';
-import { BASS_SOUNDS } from './bass.ts';
-import { KEYS_SOUNDS } from './keys.ts';
+import type { BASS_SOUNDS } from './bass.ts';
+import type { KEYS_SOUNDS } from './keys.ts';
 import { MAX_STEPS } from './limits.ts';
 import { TRACK_COLORS } from './samples.ts';
 import type { Pattern, StepKind, Track } from '../types/sequencer.ts';
@@ -382,7 +382,8 @@ export const createPattern = (presetId: string = DEFAULT_PRESET): Pattern => {
     humanise: false,
     length,
     tracks,
-    bass: createBass(parseBassLine(bass?.line), bass && BASS_SOUNDS[bass.sound].sound),
-    keys: createKeys(parseKeysLine(keys?.line), keys && KEYS_SOUNDS[keys.sound].sound),
+    bass: createBass(parseBassLine(bass?.line), bass?.sound),
+    keys: createKeys(parseKeysLine(keys?.line), keys?.sound),
+    beatId: presetId,
   };
 };

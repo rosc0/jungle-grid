@@ -1,5 +1,7 @@
 import { MAX_ENTRIES, MAX_PARTS, MAX_TIMES, MAX_TRACKS } from '../constants/limits.ts';
+import { createPattern } from '../constants/presets.ts';
 import type { Part, Pattern, Song, SongEntry } from '../types/sequencer.ts';
+import { isEqual } from './isEqual.ts';
 import { clamp, emptySteps, patternReducer } from './pattern.ts';
 import type { PatternAction } from './pattern.ts';
 
@@ -52,6 +54,7 @@ export const matchKit = (pattern: Pattern, source: Pattern, copiedFrom?: string)
     })),
     bass: { ...source.bass, steps: pattern.bass.steps },
     keys: { ...source.keys, steps: pattern.keys.steps },
+    beatId: pattern.beatId,
   };
 };
 
@@ -73,6 +76,7 @@ const borrowNotes = (pattern: Pattern, beat: Pattern): Pattern => {
     ].slice(0, MAX_TRACKS),
     bass: { ...pattern.bass, steps: beat.bass.steps },
     keys: { ...pattern.keys, steps: beat.keys.steps },
+    beatId: beat.beatId,
   };
 };
 
@@ -92,6 +96,14 @@ const editPattern = (song: Song, action: PatternAction): Song => {
       pattern: part.id === activeId ? next : matchKit(part.pattern, next, copiedFrom),
     })),
   };
+};
+
+/** Whether the part on screen has moved on from its starter beat, so loading it again would matter. */
+export const isBeatEdited = (song: Song): boolean => {
+  const { pattern } = activePart(song);
+  if (pattern.beatId === null) return false;
+  const fresh = editPattern(song, { type: 'load', pattern: createPattern(pattern.beatId) });
+  return !isEqual(activePart(fresh).pattern, pattern);
 };
 
 const nextName = (parts: Part[]) => {

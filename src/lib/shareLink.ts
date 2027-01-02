@@ -15,8 +15,8 @@ const KINDS: StepKind[] = ['off', 'hit', 'ghost', 'roll'];
 
 /** [id, name, sampleId, pitch, level, muted + soloed flags, colour] */
 type PackedTrack = [string, string, string, number, number, number, string];
-/** [name, length, steps for each track, bass steps, keys steps] */
-type PackedPart = [string, number, string[], string?, string?];
+/** [name, length, steps for each track, bass steps, keys steps, starter beat] */
+type PackedPart = [string, number, string[], string?, string?, (string | null)?];
 /** [part number, times] */
 type PackedEntry = [number, number];
 
@@ -32,6 +32,8 @@ interface PackedSong {
   /** Keys, in the same way */
   k?: number[];
   o?: PackedEntry[];
+  /** Which ready-made sounds the bass and keys started from */
+  i?: [string | null, string | null];
 }
 
 /** Two steps per character, without the empty ones at the end. */
@@ -135,10 +137,12 @@ export const toShareHash = ({ parts, order }: Song): string => {
       pattern.tracks.map((track) => packSteps(track.steps)),
       packBass(pattern.bass.steps),
       packKeys(pattern.keys.steps),
+      pattern.beatId,
     ]),
     n: packSound(BASS_KNOB_IDS, bass),
     k: packSound(KEYS_KNOB_IDS, keys),
     o: order.map(({ partId, times }) => [parts.findIndex(({ id }) => id === partId), times]),
+    i: [bass.soundId, keys.soundId],
   };
   return PREFIX + toBase64Url(JSON.stringify(song));
 };
@@ -149,10 +153,10 @@ export const isShareHash = (hash: string) => hash.startsWith(PREFIX);
 export const fromShareHash = (hash: string): Song | null => {
   try {
     const packed: PackedSong = JSON.parse(fromBase64Url(hash.slice(PREFIX.length)));
-    const { b, s, h, t, p, n, k, o = [[0, 1]] } = packed;
+    const { b, s, h, t, p, n, k, o = [[0, 1]], i: [bassId, keysId] = [null, null] } = packed;
     // Anyone can write a link, so it gets the same checks as a saved song.
     return toSong({
-      parts: p.slice(0, MAX_PARTS).map(([name, length, steps, bassSteps, keysSteps], part) => ({
+      parts: p.slice(0, MAX_PARTS).map(([name, length, steps, bassSteps, keysSteps, beatId], part) => ({
         id: `part-${part}`,
         name,
         pattern: {
@@ -172,8 +176,9 @@ export const fromShareHash = (hash: string): Song | null => {
               ...fromFlags(flags),
               color,
             })),
-          bass: { steps: unpackBass(bassSteps), ...unpackSound(BASS_KNOB_IDS, n) },
-          keys: { steps: unpackKeys(keysSteps), ...unpackSound(KEYS_KNOB_IDS, k) },
+          bass: { steps: unpackBass(bassSteps), ...unpackSound(BASS_KNOB_IDS, n), soundId: bassId },
+          keys: { steps: unpackKeys(keysSteps), ...unpackSound(KEYS_KNOB_IDS, k), soundId: keysId },
+          beatId,
         },
       })),
       order: o

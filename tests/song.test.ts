@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { PRESETS, createPattern } from '../src/constants/presets.ts';
-import { createBass, paintNote, parseBassLine } from '../src/lib/synth.ts';
+import { createBass, paintNote, parseBassLine, toBass } from '../src/lib/synth.ts';
 import { createHistory, historyReducer } from '../src/lib/history.ts';
-import { activePart, createSong, songReducer, songSections } from '../src/lib/song.ts';
+import { activePart, createSong, isBeatEdited, songReducer, songSections } from '../src/lib/song.ts';
+import { toSong } from '../src/lib/storage.ts';
 import type { BassStep } from '../src/types/sequencer.ts';
 
 const line = (text: string) => parseBassLine(text);
@@ -85,4 +86,41 @@ test('undo goes back to the part where the edit was made', () => {
   history = historyReducer(history, { type: 'undo' });
   assert.equal(history.present.activeId, 'b');
   assert.deepEqual(activePart(history.present).pattern, createPattern());
+});
+
+test('a beat is marked as edited until it is put back', () => {
+  for (const id of Object.keys(PRESETS)) {
+    const song = createSong(createPattern(id));
+    assert.equal(isBeatEdited(song), false, id);
+    // Saving and loading shouldn't look like an edit.
+    assert.equal(isBeatEdited(toSong(JSON.parse(JSON.stringify(song)))!), false, id);
+  }
+  let song = createSong(createPattern('twoStep'));
+  song = songReducer(song, { type: 'updateSettings', patch: { bpm: 150 } });
+  assert.equal(isBeatEdited(song), true);
+  song = songReducer(song, { type: 'load', pattern: createPattern('twoStep') });
+  assert.equal(isBeatEdited(song), false);
+
+  // With several parts only the notes count, because the kit belongs to all of them.
+  song = songReducer(song, { type: 'addPart', partId: 'b', entryId: 'e' });
+  song = songReducer(song, { type: 'load', pattern: createPattern('tearOut') });
+  assert.deepEqual(song.parts.map(({ pattern }) => pattern.beatId), ['twoStep', 'tearOut']);
+  song = songReducer(song, { type: 'updateSettings', patch: { bpm: 150 } });
+  assert.equal(isBeatEdited(song), false);
+  song = songReducer(song, { type: 'clearSteps' });
+  assert.equal(activePart(song).pattern.beatId, null);
+});
+
+test('instruments remember which sound they started from', () => {
+  let song = createSong(createPattern());
+  song = songReducer(song, { type: 'chooseSound', synth: 'bass', soundId: 'growl' });
+  song = songReducer(song, { type: 'updateSound', synth: 'bass', patch: { dirt: 1 } });
+  assert.equal(activePart(song).pattern.bass.soundId, 'growl');
+  // Saved by an earlier version: recognised by its knobs, if they still match.
+  const old = (soundId: string, dirt?: number) => {
+    const { sound } = createBass(undefined, soundId);
+    return toBass({ sound: dirt === undefined ? sound : { ...sound, dirt } }).soundId;
+  };
+  assert.equal(old('neuro'), 'neuro');
+  assert.equal(old('neuro', 3), null);
 });

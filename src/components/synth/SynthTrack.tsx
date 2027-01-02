@@ -2,12 +2,14 @@ import { useId, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import type { KnobSpec } from '../../constants/bass';
 import type { EditSong } from '../../hooks/useSong';
+import { isEqual } from '../../lib/isEqual';
 import type { PatternAction } from '../../lib/pattern';
 import type { SynthId } from '../../types/sequencer';
 import rowStyles from '../tracks/TrackRow.module.css';
 import Button from '../ui/Button';
 import Icon from '../ui/Icon';
 import Knob from '../ui/Knob';
+import PresetSelect from '../ui/PresetSelect';
 import styles from './SynthTrack.module.css';
 
 interface SynthTrackProps<KnobId extends string> {
@@ -18,6 +20,7 @@ interface SynthTrackProps<KnobId extends string> {
   soloed: boolean;
   isAudible: boolean;
   sound: Record<KnobId, number>;
+  soundId: string | null;
   knobs: Record<KnobId, KnobSpec>;
   /** The ones you reach for while playing. They sit beside the notes, where the drums' are. */
   rowKnobs: KnobId[];
@@ -41,6 +44,7 @@ const SynthTrack = <KnobId extends string>({
   soloed,
   isAudible,
   sound,
+  soundId,
   knobs,
   rowKnobs,
   defaults,
@@ -129,22 +133,14 @@ const SynthTrack = <KnobId extends string>({
       <div id={panelId} className={`${rowStyles.panel} ${styles.panel}`} hidden={!isOpen}>
         {picker}
         <div className={styles.sound}>
-          {/* Works like a menu: it sets the knobs, then shows its label again. */}
-          <select
-            className={styles.preset}
-            aria-label={`Load a ${lowerName} sound`}
-            value=''
-            onChange={(event) => updateSound(presets[event.target.value].sound)}
-          >
-            <option value='' disabled>
-              {name} sounds
-            </option>
-            {Object.entries(presets).map(([id, preset]) => (
-              <option key={id} value={id}>
-                {preset.name}
-              </option>
-            ))}
-          </select>
+          <PresetSelect
+            label={`Load a ${lowerName} sound`}
+            placeholder={`${name} sounds`}
+            options={presets}
+            value={soundId}
+            isEdited={soundId !== null && !isEqual(presets[soundId]?.sound, sound)}
+            onChange={(id) => edit({ type: 'chooseSound', synth, soundId: id })}
+          />
           <div className={styles.knobs}>{panelKnobs.map(renderKnob)}</div>
         </div>
       </div>

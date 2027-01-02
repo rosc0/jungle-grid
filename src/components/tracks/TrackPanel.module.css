@@ -11,12 +11,17 @@
   gap: 4px;
 }
 
-.field label {
+.field label,
+.label {
   color: var(--leaf);
   font-size: 13px;
 }
 
-.field select,
+.field .sound {
+  justify-content: space-between;
+  width: 180px;
+}
+
 .field input {
   width: 180px;
   height: 44px;
@@ -45,7 +50,7 @@
     padding: 8px 0 24px;
   }
 
-  .field select,
+  .field .sound,
   .field input:not([type='color']) {
     width: 100%;
     min-width: 0;

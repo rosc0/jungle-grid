@@ -29,7 +29,9 @@ test('a beat survives the trip through a link', () => {
 test('links that are already out there keep working', () => {
   // A real link from the first version. If this fails, the format has broken old links.
   const hash = '#beat=eyJiIjoxNzQsInMiOjAsImgiOjAsInQiOltbImtpY2siLCJLaWNrIiwia2ljazEiLDAsMCwwLCIjZmZiMDJlIl0sWyJzbmFyZSIsIlNuYXJlIiwic25hcmUxIiwwLDAsMCwiI2ZmNWM2YyJdLFsic25hcmUtYWx0IiwiU25hcmUgYWx0Iiwic25hcmUyIiwwLDAsMCwiI2ZmOGE0YyJdLFsiZ2hvc3QiLCJHaG9zdCIsInNlbWlTbmFyZTIiLDAsMCwwLCIjZjdhNmM0Il0sWyJoYXQiLCJIYXQiLCJjbG9zZWRIYXQxIiwwLDAsMCwiIzVjYzhmMiJdLFsiaGF0LWFsdCIsIkhhdCBhbHQiLCJjbG9zZWRIYXQyIiwwLDAsMCwiIzhmZTBkMCJdLFsib3Blbi1oYXQiLCJPcGVuIGhhdCIsIm9wZW5IYXQiLDAsMCwwLCIjYzllMjY1Il0sWyJjcmFzaCIsIkNyYXNoIiwiY3Jhc2giLDAsMCwxLCIjZmZmMGI4Il1dLCJwIjpbWyJBIiwxNixbIjQwMDAwNCIsIjAwNDAwMDQiLCIiLCIwMjA4MDAwOCIsIjQ0NDQ0NDQ0IiwiMjIyMjIyMjMiLCIiLCIiXV1dfQ';
-  const pattern = patternReducer(createPattern('twoStep'), { type: 'toggleMute', trackId: 'crash' });
+  const beat = patternReducer(createPattern('twoStep'), { type: 'toggleMute', trackId: 'crash' });
+  // It was made before links remembered the starter beat.
+  const pattern = { ...beat, beatId: null };
   assert.deepEqual(firstPattern(hash), pattern);
 });
 

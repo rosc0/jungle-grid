@@ -1,4 +1,6 @@
+import { BASS_SOUNDS } from '../constants/bass.ts';
 import { FILLS, FILL_STEPS } from '../constants/fills.ts';
+import { KEYS_SOUNDS } from '../constants/keys.ts';
 import { LEVEL_RANGE, MAX_BPM, MAX_STEPS, MAX_TRACKS, MIN_BPM, MIN_STEPS, PITCH_RANGE, STEPS_PER_BAR } from '../constants/limits.ts';
 import { parseSteps } from '../constants/presets.ts';
 import { SAMPLES, TRACK_COLORS } from '../constants/samples.ts';
@@ -17,12 +19,14 @@ export type PatternAction =
   | { type: 'retune'; synth: 'keys'; step: number; note: KeysNote }
   | { type: 'updateSound'; synth: 'bass'; patch: Partial<BassSound> }
   | { type: 'updateSound'; synth: 'keys'; patch: Partial<KeysSound> }
+  /** Turns every knob at once */
+  | { type: 'chooseSound'; synth: SynthId; soundId: string }
   | { type: 'toggleSynthMute'; synth: SynthId }
   | { type: 'toggleSynthSolo'; synth: SynthId }
   | { type: 'updateTrack'; trackId: string; patch: Partial<Omit<Track, 'id' | 'steps'>> }
   | { type: 'toggleMute'; trackId: string }
   | { type: 'toggleSolo'; trackId: string }
-  | { type: 'addTrack'; newId: string }
+  | { type: 'addTrack'; newId: string; sampleId: string }
   | { type: 'duplicateTrack'; trackId: string; newId: string }
   | { type: 'removeTrack'; trackId: string }
   | { type: 'updateSettings'; patch: Partial<Pick<Pattern, 'bpm' | 'swing' | 'humanise' | 'length'>> }
@@ -117,6 +121,16 @@ export const patternReducer = (pattern: Pattern, action: PatternAction): Pattern
         sound: { ...synth.sound, ...patch },
       }));
 
+    case 'chooseSound': {
+      const { soundId } = action;
+      if (action.synth === 'bass') {
+        const sound = { ...BASS_SOUNDS[soundId].sound };
+        return { ...pattern, bass: { ...pattern.bass, sound, soundId } };
+      }
+      const sound = { ...KEYS_SOUNDS[soundId].sound };
+      return { ...pattern, keys: { ...pattern.keys, sound, soundId } };
+    }
+
     case 'toggleSynthMute':
       return { ...pattern, [action.synth]: toggleMute(pattern[action.synth]) };
 
@@ -143,8 +157,8 @@ export const patternReducer = (pattern: Pattern, action: PatternAction): Pattern
       if (pattern.tracks.length >= MAX_TRACKS) return pattern;
       const track: Track = {
         id: action.newId,
-        name: 'New track',
-        sampleId: 'kick2',
+        name: SAMPLES[action.sampleId].label,
+        sampleId: action.sampleId,
         steps: emptySteps(),
         pitch: 0,
         level: 0,
@@ -257,6 +271,7 @@ export const patternReducer = (pattern: Pattern, action: PatternAction): Pattern
         tracks: pattern.tracks.map((track) => ({ ...track, steps: emptySteps() })),
         bass: withoutNotes(pattern.bass),
         keys: withoutNotes(pattern.keys),
+        beatId: null,
       };
 
     case 'load':
